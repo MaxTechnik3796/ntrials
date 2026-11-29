@@ -11,6 +11,30 @@
 	"creative_tab.ntrials.copper": "NewTrials: Copper",
 
 	"effect.ntrials.trial_omen": "Trial Omen",
+	"effect.ntrials.infested": "Infested",
+	"effect.ntrials.oozing": "Oozing",
+	"effect.ntrials.weaving": "Weaving",
+	"effect.ntrials.wind_charged": "Wind Charged",
+
+	"item.minecraft.potion.effect.infested": "Potion of Infestation",
+	"item.minecraft.splash_potion.effect.infested": "Splash Potion of Infestation",
+	"item.minecraft.lingering_potion.effect.infested": "Lingering Potion of Infestation",
+	"item.minecraft.tipped_arrow.effect.infested": "Arrow of Infestation",
+
+	"item.minecraft.potion.effect.oozing": "Potion of Oozing",
+	"item.minecraft.splash_potion.effect.oozing": "Splash Potion of Oozing",
+	"item.minecraft.lingering_potion.effect.oozing": "Lingering Potion of Oozing",
+	"item.minecraft.tipped_arrow.effect.oozing": "Arrow of Oozing",
+
+	"item.minecraft.potion.effect.weaving": "Potion of Weaving",
+	"item.minecraft.splash_potion.effect.weaving": "Splash Potion of Weaving",
+	"item.minecraft.lingering_potion.effect.weaving": "Lingering Potion of Weaving",
+	"item.minecraft.tipped_arrow.effect.weaving": "Arrow of Weaving",
+
+	"item.minecraft.potion.effect.wind_charged": "Potion of Wind Charging",
+	"item.minecraft.splash_potion.effect.wind_charged": "Splash Potion of Wind Charging",
+	"item.minecraft.lingering_potion.effect.wind_charged": "Lingering Potion of Wind Charging",
+	"item.minecraft.tipped_arrow.effect.wind_charged": "Arrow of Wind Charging",
 
 
 	"advancements.adventure.minecraft_trials_edition.description": "Step foot in a Trial Chamber",

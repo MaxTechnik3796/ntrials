@@ -73,9 +73,15 @@ public class TrialSpawnerBlockEntity extends BlockEntity {
     private static final int DEFAULT_LOOT_INTERVAL = 15;
     private static final int DEFAULT_LOOT_CLOSE_DELAY = 20;
 
-    private static final List<MobEffect> OMINOUS_CLOUD_EFFECTS = List.of(
-            MobEffects.BLINDNESS, MobEffects.POISON, MobEffects.MOVEMENT_SLOWDOWN,
-            MobEffects.CONFUSION, MobEffects.WEAKNESS
+    private static final List<java.util.function.Supplier<MobEffect>> OMINOUS_CLOUD_EFFECTS = List.of(
+            () -> MobEffects.BLINDNESS,
+            () -> MobEffects.POISON,
+            () -> MobEffects.MOVEMENT_SLOWDOWN,
+            () -> MobEffects.WEAKNESS,
+            NTrialsModMobEffects.INFESTED,
+            NTrialsModMobEffects.OOZING,
+            NTrialsModMobEffects.WEAVING,
+            NTrialsModMobEffects.WIND_CHARGED
     );
 
     @Nullable private EntityType<?> spawnEntity = null;
@@ -619,7 +625,7 @@ public class TrialSpawnerBlockEntity extends BlockEntity {
     }
 
     private void spawnOminousCloud(ServerLevel serverLevel) {
-        MobEffect effect = OMINOUS_CLOUD_EFFECTS.get(serverLevel.random.nextInt(OMINOUS_CLOUD_EFFECTS.size()));
+        MobEffect effect = OMINOUS_CLOUD_EFFECTS.get(serverLevel.random.nextInt(OMINOUS_CLOUD_EFFECTS.size())).get();
         BlockPos effectPos = findValidAirPos(serverLevel, 10, 20);
         if (effectPos == null) return;
         AreaEffectCloud cloud = new AreaEffectCloud(EntityType.AREA_EFFECT_CLOUD, serverLevel);

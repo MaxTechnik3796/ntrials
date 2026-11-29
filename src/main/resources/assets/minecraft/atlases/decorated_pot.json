@@ -1,0 +1,16 @@
+{
+  "sources": [
+    {
+      "type": "single",
+      "resource": "ntrials:entity/decorated_pot/flow_pottery_pattern"
+    },
+    {
+      "type": "single",
+      "resource": "ntrials:entity/decorated_pot/guster_pottery_pattern"
+    },
+    {
+      "type": "single",
+      "resource": "ntrials:entity/decorated_pot/scrape_pottery_pattern"
+    }
+  ]
+}

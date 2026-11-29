@@ -39,6 +39,10 @@ public class NTrialsModTabs{
 		tabData.accept(NTrialsModItems.FLOW_BANNER_PATTERN.get());
 		tabData.accept(NTrialsModItems.GUSTER_BANNER_PATTERN.get());
 
+		tabData.accept(NTrialsModItems.FLOW_POTTERY_SHERD.get());
+		tabData.accept(NTrialsModItems.GUSTER_POTTERY_SHERD.get());
+		tabData.accept(NTrialsModItems.SCRAPE_POTTERY_SHERD.get());
+
 		tabData.accept(NTrialsModItems.TUFF_BRICKS.get());
 		tabData.accept(NTrialsModItems.CHISELED_TUFF.get());
 		tabData.accept(NTrialsModItems.CHISELED_TUFF_BRICKS.get());

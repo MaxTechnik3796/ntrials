@@ -45,6 +45,10 @@ public class NTrialsModItems{
     public static final RegistryObject<Item> FLOW_BANNER_PATTERN = REGISTRY.register("flow_banner_pattern", () -> new BannerPatternItem(TagKey.create(Registries.BANNER_PATTERN, ResourceLocation.fromNamespaceAndPath(NTrialsMod.MODID, "pattern/flow")), new Item.Properties().stacksTo(1)));
     public static final RegistryObject<Item> GUSTER_BANNER_PATTERN = REGISTRY.register("guster_banner_pattern", () -> new BannerPatternItem(TagKey.create(Registries.BANNER_PATTERN, ResourceLocation.fromNamespaceAndPath(NTrialsMod.MODID, "pattern/guster")), new Item.Properties().stacksTo(1)));
 
+    public static final RegistryObject<Item> FLOW_POTTERY_SHERD = REGISTRY.register("flow_pottery_sherd", BasicItem::new);
+    public static final RegistryObject<Item> GUSTER_POTTERY_SHERD = REGISTRY.register("guster_pottery_sherd", BasicItem::new);
+    public static final RegistryObject<Item> SCRAPE_POTTERY_SHERD = REGISTRY.register("scrape_pottery_sherd", BasicItem::new);
+
 	public static final RegistryObject<Item>TUFF_BRICKS=block(NTrialsModBlocks.TUFF_BRICKS);
     public static final RegistryObject<Item>CHISELED_TUFF=block(NTrialsModBlocks.CHISELED_TUFF);
     public static final RegistryObject<Item>CHISELED_TUFF_BRICKS=block(NTrialsModBlocks.CHISELED_TUFF_BRICKS);

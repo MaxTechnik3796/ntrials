@@ -37,15 +37,18 @@ public class NTrialsMod{
 		NTrialsModParticles.REGISTRY.register(modEventBus);
 		NTrialsModTabs.REGISTER.register(modEventBus);
 		NTrialsModMobEffects.REGISTER.register(modEventBus);
+		NTrialsModPotions.REGISTER.register(modEventBus);
 		NTrialsModBlockEntities.register(modEventBus);
 		NTrialsModSounds.REGISTER.register(modEventBus);
 		NTrialsModEnchantments.REGISTER.register(modEventBus);
 		NTrialsModPatterns.REGISTRY.register(modEventBus);
+		NTrialsModDecoratedPotPatterns.REGISTRY.register(modEventBus);
 	}
 	private void commonSetup(final FMLCommonSetupEvent event){
 		LOGGER.info("NewTrials: Common Setup");
 		event.enqueueWork(NTrialsMod_ModModEvents::setupOxidation);
 		event.enqueueWork(NTrialsMod_ModModEvents::setupDispenserBehaviors);
+		event.enqueueWork(NTrialsModPotions::setupBrewingRecipes);
 	}
 	@SubscribeEvent
 	public void onServerStarting(ServerStartingEvent event){
