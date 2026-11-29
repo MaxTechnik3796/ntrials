@@ -11,3 +11,4 @@ build
 /.settings/
 /run-server/
 /desktop.ini
+/.project
