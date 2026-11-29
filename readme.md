@@ -16,11 +16,17 @@ New Trials brings content from the latest versions back to Minecraft 1.20.1. Pla
 
 **✨ Features**
 
-*   Copper Doors, Copper Trapdoors & Copper Bulbs
+*   Copper & Tuff blocks (Copper Doors, Trapdoors, Grates, Bulbs & Tuff variants)
 *   Breeze & Bogged mobs
-*   Other blocks and items from the latest Minecraft versions
+*   Mace with Density, Breach & Wind Burst enchantments
+*   Ominous Bottles (levels I–V) 
+*   Potions (Infested, Oozing, Weaving, Wind Charged)
+*   Pottery Sherds (Flow, Guster & Scrape)
+*   Armor Trims & Banner Patterns
 *   Cartographer map functionality
 *   Trial Chambers:
+    *   Trial Spawners & Ominous Trials
+    *   Normal, Ominous & Boss Vaults
     *   Breeze Boss
     *   Larger and expanded structure
 
