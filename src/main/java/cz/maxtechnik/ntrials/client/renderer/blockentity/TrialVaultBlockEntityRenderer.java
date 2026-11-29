@@ -3,6 +3,7 @@ package cz.maxtechnik.ntrials.client.renderer.blockentity;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import cz.maxtechnik.ntrials.block.TrialVaultBlock;
+import cz.maxtechnik.ntrials.block.TrialVaultBlock.VaultState;
 import cz.maxtechnik.ntrials.block.entity.TrialVaultBlockEntity;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -16,42 +17,32 @@ import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.NotNull;
 
 public class TrialVaultBlockEntityRenderer implements BlockEntityRenderer<TrialVaultBlockEntity> {
-
-    public TrialVaultBlockEntityRenderer() {
-    }
-
     @Override
-    public void render(TrialVaultBlockEntity vaultEntity, float partialTick, @NotNull PoseStack poseStack,
-                       @NotNull MultiBufferSource bufferSource, int packedLight, int packedOverlay) {
-
+    public void render(
+            TrialVaultBlockEntity vaultEntity,
+            float partialTick,
+            @NotNull PoseStack poseStack,
+            @NotNull MultiBufferSource bufferSource,
+            int packedLight,
+            int packedOverlay
+    ) {
         Level level = vaultEntity.getLevel();
-        if (level == null) {
-            return;
-        }
+        if (level == null) return;
 
-        TrialVaultBlock.VaultState state = vaultEntity.getBlockState().getValue(TrialVaultBlock.STATE);
-
-        if (state != TrialVaultBlock.VaultState.ACTIVE || !vaultEntity.hasDisplayItems()) {
+        VaultState state = vaultEntity.getBlockState().getValue(TrialVaultBlock.STATE);
+        if ((state != VaultState.ACTIVE && state != VaultState.UNLOCKING) || !vaultEntity.hasDisplayItems()) {
             return;
         }
 
         ItemStack currentItem = vaultEntity.getCurrentDisplayItem();
-        if (currentItem.isEmpty()) {
-            return;
-        }
+        if (currentItem.isEmpty()) return;
 
         poseStack.pushPose();
-
         poseStack.translate(0.5, 0.5, 0.5);
 
-        float rotation = vaultEntity.getItemRotation() + partialTick * 2.0f;
-        poseStack.mulPose(Axis.YP.rotationDegrees(rotation));
-
-        float time = (level.getGameTime() + partialTick) * 0.1f;
-        float bobbing = (float) Math.sin(time) * 0.1f;
-        poseStack.translate(0, bobbing, 0);
-
-        poseStack.scale(1.0f, 1.0f, 1.0f);
+        float time = (level.getGameTime() + partialTick);
+        poseStack.mulPose(Axis.YP.rotationDegrees((time * 2.0f) % 360.0f));
+        poseStack.translate(0.0, Math.sin(time * 0.1f) * 0.1f, 0.0);
 
         ItemRenderer itemRenderer = Minecraft.getInstance().getItemRenderer();
         BakedModel model = itemRenderer.getModel(currentItem, level, null, 0);

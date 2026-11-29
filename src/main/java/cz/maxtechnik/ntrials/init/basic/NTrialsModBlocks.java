@@ -1,7 +1,6 @@
 package cz.maxtechnik.ntrials.init.basic;
 
 import cz.maxtechnik.ntrials.block.*;
-import cz.maxtechnik.ntrials.event.TrialConvertor;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.WeatheringCopper;
@@ -19,9 +18,7 @@ public class NTrialsModBlocks{
     public static final RegistryObject<Block>HEAVY_CORE=REGISTRY.register("heavy_core",HeavyCoreBlock::new);
 
     public static final RegistryObject<Block>TRIAL_SPAWNER=REGISTRY.register("trial_spawner",TrialSpawnerBlock::new);
-    public static final RegistryObject<Block>TRIAL_SPAWNER_BOSS=REGISTRY.register("trial_spawner_boss",TrialConvertor::spawner);
     public static final RegistryObject<Block>VAULT=REGISTRY.register("vault",TrialVaultBlock::new);
-	public static final RegistryObject<Block>VAULT_BOSS=REGISTRY.register("vault_boss",TrialConvertor::vault);
 
 
 

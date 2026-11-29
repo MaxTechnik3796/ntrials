@@ -1,5 +1,12 @@
 {
-	"chat.ntrials.mod_prefix":"§f§l[§3§lNewTrials§f§l]§r",
+	"message.ntrials.spawner.creative_only": "You must be in Creative to change this spawner.",
+	"message.ntrials.spawner.entity_set": "Spawner entity updated.",
+	"message.ntrials.spawner.cooldown": "Cooldown: %s",
+	"message.ntrials.spawner.cooldown_defeated": "Cooldown: %s (Boss already defeated)",
+	"message.ntrials.spawner.already_defeated": "Boss already defeated. Find another Trial Chamber.",
+	"message.ntrials.spawner.need_key": "Requires %s",
+	"message.ntrials.spawner.wrong_key_tag": "This spawner requires a different key tag.",
+	"message.ntrials.vault.already_opened": "You already opened this Vault.",
 	"creative_tab.ntrials.main": "NewTrials: Main",
 	"creative_tab.ntrials.copper": "NewTrials: Copper",
 

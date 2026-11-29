@@ -1,22 +1,48 @@
 package cz.maxtechnik.ntrials.block.entity;
 
-import cz.maxtechnik.ntrials.NTrialsServerConfig;
 import cz.maxtechnik.ntrials.block.TrialSpawnerBlock;
-import cz.maxtechnik.ntrials.init.other.NTrialsModBlockEntities;
+import cz.maxtechnik.ntrials.block.TrialSpawnerBlock.SpawnerType;
+import cz.maxtechnik.ntrials.block.TrialSpawnerBlock.TrialSpawnerState;
+import cz.maxtechnik.ntrials.block.trial.LootEjector;
+import cz.maxtechnik.ntrials.block.trial.TrialLegacyNbtMigrator;
+import cz.maxtechnik.ntrials.block.trial.TrialNbtHelper;
+import cz.maxtechnik.ntrials.block.trial.TrialSpawnerParticles;
+import cz.maxtechnik.ntrials.init.basic.NTrialsModItems;
 import cz.maxtechnik.ntrials.init.basic.NTrialsModSounds;
+import cz.maxtechnik.ntrials.init.other.NTrialsModBlockEntities;
 import cz.maxtechnik.ntrials.init.other.NTrialsModEntityTypes;
-import cz.maxtechnik.ntrials.network.NetworkHandler;
-import cz.maxtechnik.ntrials.network.TrialSpawnerSyncPacket;
+import cz.maxtechnik.ntrials.init.other.NTrialsModMobEffects;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.StringTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.AreaEffectCloud;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ArmorItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ProjectileWeaponItem;
+import net.minecraft.world.item.SpawnEggItem;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -24,1009 +50,802 @@ import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
-import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.network.PacketDistributor;
+import net.minecraftforge.event.ForgeEventFactory;
 import net.minecraftforge.registries.ForgeRegistries;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import cz.maxtechnik.ntrials.init.other.NTrialsModMobEffects;
-import net.minecraft.world.effect.MobEffect;
-import net.minecraft.world.effect.MobEffectInstance;
-import net.minecraft.core.particles.ParticleOptions;
-import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.level.GameType;
-import net.minecraft.world.entity.AreaEffectCloud;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.phys.AABB;
 
-import java.util.*;
-@SuppressWarnings({"deprecation","unused"})
-public class TrialSpawnerBlockEntity extends BlockEntity{
-	// Normal spawner constants
-	private static final List<MobEffect> OMNIOUS_EFFECTS=List.of(
-			MobEffects.REGENERATION,MobEffects.BLINDNESS,MobEffects.POISON,MobEffects.MOVEMENT_SLOWDOWN,
-			MobEffects.CONFUSION,MobEffects.WEAKNESS,MobEffects.MOVEMENT_SPEED,MobEffects.DAMAGE_BOOST
-	);
-	private static final String[] ARMOR_HELMETS={"minecraft:iron_helmet","minecraft:golden_helmet","minecraft:diamond_helmet"};
-	private static final String[] ARMOR_CHESTPLATES={"minecraft:iron_chestplate","minecraft:golden_chestplate","minecraft:diamond_chestplate"};
-	private static final String[] ARMOR_LEGGINGS={"minecraft:iron_leggings","minecraft:golden_leggings","minecraft:diamond_leggings"};
-	private static final String[] ARMOR_BOOTS={"minecraft:iron_boots","minecraft:golden_boots","minecraft:diamond_boots"};
-	private static final String[] WEAPONS={"minecraft:stone_sword","minecraft:iron_sword","minecraft:diamond_sword","minecraft:iron_axe","minecraft:diamond_axe"};
-	private static final String DEFAULT_BOSS_LOOT="ntrials:chests/spawner_boss";
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 
-	// Normal spawner fields
-	private final Set<UUID> spawnedEntities=new HashSet<>();
-	private int cooldownTime=0;
-	private boolean isOminous=false;
-	private boolean redstoneEnabled=true;
-	private int tickCount=0;
-	private int clientTickCount=0;
-	private EntityType<?> spawnEntity=null;
-	private boolean hasBeenSynced=false;
-	private boolean shouldResetOminousOnCooldownEnd=false;
-	private transient boolean wasOminous=false;
-	private transient TrialSpawnerBlock.TrialSpawnerState lastState=null;
-	private int mobsPerWave=3;
-	private int totalMobs=6;
-	private int remainingMobs=0;
-	private int playersCount=0;
-	private int currentWave=0;
-	private boolean trialActive=false;
-	private String normalLootTable="ntrials:chests/spawner";
-	private String ominousLootTable="ntrials:chests/spawner_ominous";
-	private String vaultTag="";
-	private boolean isLootAnimating=false;
-	private int lootAnimationTick=0;
-	private List<ItemStack> pendingLootItems=new ArrayList<>();
-	private int currentLootDropIndex=0;
-	private int completeTrialTimer=-1;
-	private int startTrialTimer=-1;
+public class TrialSpawnerBlockEntity extends BlockEntity {
+    private static final String DEFAULT_NORMAL_LOOT = "ntrials:chests/spawner";
+    private static final String DEFAULT_OMINOUS_LOOT = "ntrials:chests/spawner_ominous";
+    private static final String DEFAULT_BOSS_LOOT = "ntrials:chests/spawner_boss";
+    private static final String DEFAULT_OMINOUS_EQUIPMENT = "ntrials:equipment/ominous";
+    private static final int DEFAULT_COOLDOWN_TICKS = 36000;
+    private static final int DEFAULT_LOOT_INITIAL_DELAY = 10;
+    private static final int DEFAULT_LOOT_INTERVAL = 15;
+    private static final int DEFAULT_LOOT_CLOSE_DELAY = 20;
 
-	// Boss spawner fields
-	private boolean isBossActivated=false;
-	private boolean isBossKeyActivated=false;
-	private int bossSpawnTimer=-1;
-	private UUID spawnedBossUUID=null;
-	private final Set<UUID> nearbyPlayers=new HashSet<>();
-	private final Set<UUID> participatingPlayers=new HashSet<>();
-	private int bossHP=NTrialsServerConfig.CONFIG.bossSpawner.baseBossHp.get();
-	private final Set<UUID> playersWhoReceivedReward=new HashSet<>();
-	private int cooldownTimer=0;
-	private String keyTag="";
-	private EntityType<?> bossMobType=NTrialsModEntityTypes.BREEZE_BOSS.get();
-	private String bossLootTable="";
-	private transient boolean wasActivated=false;
+    private static final List<MobEffect> OMINOUS_CLOUD_EFFECTS = List.of(
+            MobEffects.BLINDNESS, MobEffects.POISON, MobEffects.MOVEMENT_SLOWDOWN,
+            MobEffects.CONFUSION, MobEffects.WEAKNESS
+    );
 
-	public TrialSpawnerBlockEntity(BlockPos pos,BlockState blockState){
-		super(NTrialsModBlockEntities.TRIAL_SPAWNER_BLOCK_ENTITY.get(),pos,blockState);
-	}
+    @Nullable private EntityType<?> spawnEntity = null;
+    private int mobsPerWaveOverride = -1;
+    private int totalMobsOverride = -1;
+    private int mobsPerPlayerOverride = -1;
+    private int totalPerPlayerOverride = -1;
+    private int cooldownTicksOverride = -1;
+    private double detectionRangeOverride = -1.0;
+    private int spawnRangeOverride = -1;
+    private String lootTable = "";
+    private String ominousLootTable = "";
+    private String ominousEquipmentTable = "";
+    @Nullable private Boolean requiresKeyOverride = null;
+    private String keyItem = "";
+    private String keyTag = "";
+    private String rewardTag = "";
+    private int bossHpOverride = -1;
+    private float hpPerPlayerOverride = -1.0f;
+    @Nullable private Boolean oncePerPlayerOverride = null;
 
-	// Type helper
-	public TrialSpawnerBlock.SpawnerType getSpawnerType(){
-		BlockState state=getBlockState();
-		if(state.getBlock() instanceof TrialSpawnerBlock){
-			return state.getValue(TrialSpawnerBlock.TYPE);
-		}
-		return TrialSpawnerBlock.SpawnerType.NORMAL;
-	}
+    // Runtime state
+    private final Set<UUID> spawnedEntities = new HashSet<>();
+    private final Set<UUID> activePlayers = new HashSet<>();
+    private final Set<UUID> rewardedPlayers = new HashSet<>();
+    private final LootEjector lootEjector = new LootEjector();
+    private boolean trialActive = false;
+    private boolean playerDetected = false;
+    private boolean resetOminousAfterCooldown = false;
+    private int cooldown = 0;
+    private int remainingMobs = 0;
+    private int currentMobsPerWave = 3;
+    private int startDelayTimer = -1;
+    private int completeDelayTimer = -1;
+    private int tickCount = 0;
 
-	// Tick Dispatch
-	public void tick(){
-		if(getSpawnerType()==TrialSpawnerBlock.SpawnerType.BOSS) tickBoss();
-		else tickNormal();
-	}
-	public void clientTick(){
-		if(getSpawnerType()==TrialSpawnerBlock.SpawnerType.BOSS) clientTickBoss();
-		else clientTickNormal();
-	}
+    // Client-only animation state
+    private transient int clientTickCount = 0;
+    private transient boolean wasOminous = false;
+    private transient TrialSpawnerState lastClientState = null;
+    private transient float spin = 0.0f;
+    private transient float oSpin = 0.0f;
 
-	// Normal Tick
-	private void tickNormal(){
-		this.tickCount++;
-		if(this.cooldownTime>0){
-			this.cooldownTime--;
-			if(this.cooldownTime==NTrialsServerConfig.CONFIG.spawner.cooldownOminous.get()&&this.shouldResetOminousOnCooldownEnd){
-				if(level==null) return;
-				BlockState currentState=level.getBlockState(getBlockPos());
-				if(currentState.getValue(TrialSpawnerBlock.OMINOUS)){
-					level.setBlock(getBlockPos(),currentState.setValue(TrialSpawnerBlock.OMINOUS,false),3);
-					this.setOminous(false);
-					this.shouldResetOminousOnCooldownEnd=false;
-					updateBlockStateNormal();
-				}
-			}
-		}
-		if(startTrialTimer>0&&--startTrialTimer==0) spawnWave();
-		if(completeTrialTimer>0&&--completeTrialTimer==0){
-			trialActive=false;
-			currentWave=0;
-			remainingMobs=0;
-			spawnedEntities.clear();
-			generateLootRewardNormal();
-			setCooldownTime(36000);
-		}
-		if(isLootAnimating) tickLootAnimation();
-		if(this.tickCount%100==0){
-			if(level==null) return;
-			if(!level.isClientSide()&&hasSpawnEntity()&&!trialActive&&cooldownTime==0){
-				boolean isOminousBlock=level.getBlockState(getBlockPos()).getValue(TrialSpawnerBlock.OMINOUS);
-				level.playSound(null,getBlockPos(),isOminousBlock?NTrialsModSounds.BLOCK_TRIAL_SPAWNER_AMBIENT_OMINOUS.get():NTrialsModSounds.BLOCK_TRIAL_SPAWNER_AMBIENT.get(),
-						SoundSource.BLOCKS,isOminousBlock?0.8f:0.6f,1.0f);
-			}
-		}
-		if(this.tickCount%40==0) checkAndManageTrial();
-		if(!hasBeenSynced&&this.spawnEntity!=null&&this.tickCount%200==0){
-			syncToClients();
-			hasBeenSynced=true;
-		}
-		if(level!=null&&!level.isClientSide()&&isOminous()&&trialActive&&this.tickCount%600==0) spawnRandomOminousEffect();
-	}
-	private void clientTickNormal(){
-		this.clientTickCount++;
-		if(level==null||!level.isClientSide) return;
-		BlockState state=level.getBlockState(worldPosition);
-		if(!(state.getBlock() instanceof TrialSpawnerBlock)) return;
-		boolean ominous=state.getValue(TrialSpawnerBlock.OMINOUS);
-		TrialSpawnerBlock.TrialSpawnerState spawnerState=state.getValue(TrialSpawnerBlock.STATE);
-		if(ominous&&!wasOminous){
-			BlockPos pos=worldPosition;
-			for(int i=0;i<20;i++){
-				double x=pos.getX()+(level.random.nextDouble()-0.5)*6;
-				double y=pos.getY()+level.random.nextDouble()*3;
-				double z=pos.getZ()+(level.random.nextDouble()-0.5)*6;
-				double dist=Math.sqrt(Math.pow(x-pos.getX(),2)+Math.pow(y-pos.getY(),2)+Math.pow(z-pos.getZ(),2));
-				if(dist<=3.0)
-					level.addParticle(ParticleTypes.SOUL_FIRE_FLAME,x,y,z,(level.random.nextDouble()-0.5)*0.1,level.random.nextDouble()*0.2,(level.random.nextDouble()-0.5)*0.1);
-			}
-			wasOminous=true;
-		}else if(!ominous) wasOminous=false;
-		if(lastState!=spawnerState&&(spawnerState==TrialSpawnerBlock.TrialSpawnerState.WAITING_FOR_PLAYERS||spawnerState==TrialSpawnerBlock.TrialSpawnerState.ACTIVE)){
-			spawnActivationParticles(ominous);
-		}
-		lastState=spawnerState;
-		if(spawnerState==TrialSpawnerBlock.TrialSpawnerState.WAITING_FOR_PLAYERS||spawnerState==TrialSpawnerBlock.TrialSpawnerState.ACTIVE){
-			if(clientTickCount%10==0){
-				ParticleOptions particle=ominous?ParticleTypes.SOUL_FIRE_FLAME:ParticleTypes.FLAME;
-				level.addParticle(particle,worldPosition.getX()+0.3+level.random.nextDouble()*0.4,worldPosition.getY()+0.5+level.random.nextDouble()*0.4,worldPosition.getZ()+0.3+level.random.nextDouble()*0.4,0.0,0.05,0.0);
-			}
-		}
-	}
-	private void spawnActivationParticles(boolean ominous){
-		if(level==null) return;
-		BlockPos center=worldPosition;
-		double centerX=center.getX()+0.5, centerY=center.getY()+0.5, centerZ=center.getZ()+0.5;
-		ParticleOptions particle=ominous?ParticleTypes.SOUL_FIRE_FLAME:ParticleTypes.FLAME;
-		for(int i=0;i<15;i++){
-			double angle=level.random.nextDouble()*2*Math.PI;
-			double verticalAngle=(level.random.nextDouble()-0.5)*Math.PI*0.5;
-			double speed=0.1+level.random.nextDouble()*0.1;
-			level.addParticle(particle,centerX,centerY,centerZ,Math.cos(angle)*Math.cos(verticalAngle)*speed,Math.sin(verticalAngle)*speed,Math.sin(angle)*Math.cos(verticalAngle)*speed);
-		}
-	}
+    public TrialSpawnerBlockEntity(BlockPos pos, BlockState state) {
+        super(NTrialsModBlockEntities.TRIAL_SPAWNER_BLOCK_ENTITY.get(), pos, state);
+    }
 
-	// Boss Tick
-	private void tickBoss(){
-		if(level==null||level.isClientSide) return;
-		// Cooldown logic
-		if(cooldownTimer>0){
-			if(--cooldownTimer==0){
-				level.playSound(null,getBlockPos(),NTrialsModSounds.BLOCK_VAULT_DEACTIVATE.get(),SoundSource.BLOCKS,1.0f,1.0f);
-			}
-			if(level.getGameTime()%20==0) updateBlockStateBoss();
-			return;
-		}
-		if(level.getGameTime()%40==0){
-			updatePlayersInRange();
-			checkAndActivateByProximity();
-		}
-		if(isBossKeyActivated&&bossSpawnTimer>0&&--bossSpawnTimer==0) spawnBreezeBoss();
-		if(completeTrialTimer>0&&--completeTrialTimer==0) generateLootRewardBoss();
-		if(isLootAnimating) tickLootAnimation();
-		if(isBossKeyActivated&&spawnedBossUUID!=null&&level instanceof ServerLevel serverLevel){
-			net.minecraft.world.entity.Entity boss=serverLevel.getEntity(spawnedBossUUID);
-			if(boss==null||!boss.isAlive()) handleBossKilled();
-		}
-		if(level.getGameTime()%20==0) updateBlockStateBoss();
-	}
-	private void clientTickBoss(){
-		this.clientTickCount++;
-		if(level==null||!level.isClientSide) return;
-		BlockState state=level.getBlockState(worldPosition);
-		if(!(state.getBlock() instanceof TrialSpawnerBlock)) return;
-		TrialSpawnerBlock.TrialSpawnerState spawnerState=state.getValue(TrialSpawnerBlock.STATE);
-		boolean isCurrentlyActive=spawnerState==TrialSpawnerBlock.TrialSpawnerState.ACTIVE;
-		if(isCurrentlyActive&&!wasActivated) wasActivated=true;
-		else if(!isCurrentlyActive) wasActivated=false;
-		if(spawnerState==TrialSpawnerBlock.TrialSpawnerState.ACTIVE&&clientTickCount%10==0){
-			level.addParticle(ParticleTypes.SOUL_FIRE_FLAME,
-					worldPosition.getX()+0.3+level.random.nextDouble()*0.4,
-					worldPosition.getY()+0.5+level.random.nextDouble()*0.4,
-					worldPosition.getZ()+0.3+level.random.nextDouble()*0.4,0.0,0.05,0.0);
-		}
-	}
+    // --- Type & effective config accessors ---
 
-	// Boss Methods
-	private void updatePlayersInRange(){
-		if(level==null) return;
-		double range=20.0;
-		AABB searchArea=new AABB(getBlockPos().getX()-range,getBlockPos().getY()-range,getBlockPos().getZ()-range,
-				getBlockPos().getX()+range,getBlockPos().getY()+range,getBlockPos().getZ()+range);
-		nearbyPlayers.clear();
-		for(Player player: level.getEntitiesOfClass(Player.class,searchArea)) nearbyPlayers.add(player.getUUID());
-	}
-	private void checkAndActivateByProximity(){
-		if(level==null||level.isClientSide) return;
-		double range=8.0;
-		AABB searchArea=new AABB(getBlockPos().getX()-range,getBlockPos().getY()-range,getBlockPos().getZ()-range,
-				getBlockPos().getX()+range,getBlockPos().getY()+range,getBlockPos().getZ()+range);
-		boolean hasPlayers=!level.getEntitiesOfClass(Player.class,searchArea).isEmpty();
-		if(hasPlayers&&!isBossActivated){
-			isBossActivated=true;
-			setChanged();
-			BlockState currentState=level.getBlockState(getBlockPos());
-			if(currentState.getBlock() instanceof TrialSpawnerBlock){
-				level.setBlock(getBlockPos(),currentState.setValue(TrialSpawnerBlock.STATE,TrialSpawnerBlock.TrialSpawnerState.ACTIVE),Block.UPDATE_ALL);
-			}
-		}else if(!hasPlayers&&isBossActivated&&!isBossKeyActivated){
-			isBossActivated=false;
-			setChanged();
-			BlockState currentState=level.getBlockState(getBlockPos());
-			if(currentState.getBlock() instanceof TrialSpawnerBlock){
-				level.setBlock(getBlockPos(),currentState.setValue(TrialSpawnerBlock.STATE,TrialSpawnerBlock.TrialSpawnerState.INACTIVE),Block.UPDATE_ALL);
-			}
-		}
-	}
-	public void activateWithKey(){
-		if(!isBossKeyActivated&&level!=null&&!level.isClientSide&&isBossActivated){
-			isBossKeyActivated=true;
-			this.participatingPlayers.clear();
-			this.participatingPlayers.addAll(this.nearbyPlayers);
-			bossSpawnTimer=NTrialsServerConfig.CONFIG.bossSpawner.spawnDelay.get();
-			setChanged();
-			BlockState currentState=level.getBlockState(getBlockPos());
-			if(currentState.getBlock() instanceof TrialSpawnerBlock){
-				level.setBlock(getBlockPos(),currentState.setValue(TrialSpawnerBlock.STATE,TrialSpawnerBlock.TrialSpawnerState.ACTIVE),Block.UPDATE_ALL);
-			}
-			level.playSound(null,getBlockPos(),NTrialsModSounds.BLOCK_TRIAL_SPAWNER_DETECT_PLAYER.get(),SoundSource.BLOCKS,1.0f,1.0f);
-			spawnKeyActivationParticles();
-		}
-	}
-	private void spawnKeyActivationParticles(){
-		if(level==null||level.isClientSide||!(level instanceof ServerLevel serverLevel)) return;
-		BlockPos center=getBlockPos();
-		double centerX=center.getX()+0.5, centerY=center.getY()+0.5, centerZ=center.getZ()+0.5;
-		for(int i=0;i<15;i++){
-			double angle=level.random.nextDouble()*2*Math.PI;
-			double verticalAngle=(level.random.nextDouble()-0.5)*Math.PI*0.5;
-			double speed=0.1+level.random.nextDouble()*0.1;
-			serverLevel.sendParticles(ParticleTypes.SOUL_FIRE_FLAME,centerX,centerY,centerZ,1,
-					Math.cos(angle)*Math.cos(verticalAngle)*speed,Math.sin(verticalAngle)*speed,Math.sin(angle)*Math.cos(verticalAngle)*speed,0.0);
-		}
-	}
-	private void spawnBreezeBoss(){
-		if(level==null||level.isClientSide) return;
-		int playerCount=participatingPlayers.size();
-		bossHP=NTrialsServerConfig.CONFIG.bossSpawner.baseBossHp.get();
-		for(int i=1;i<playerCount;i++) bossHP=(int)(bossHP*NTrialsServerConfig.CONFIG.bossSpawner.hpMultiplierPerPlayer.get());
-		BlockPos spawnPos=findSpawnPosition();
-		if(spawnPos!=null&&bossMobType!=null){
-			net.minecraft.world.entity.Mob boss;
-			if(bossMobType==NTrialsModEntityTypes.BREEZE_BOSS.get()){
-				boss=new cz.maxtechnik.ntrials.entity.BreezeBossEntity(NTrialsModEntityTypes.BREEZE_BOSS.get(),level);
-			}else{
-				boss=(net.minecraft.world.entity.Mob)bossMobType.create(level);
-			}
-			if(boss!=null){
-				boss.setPos(spawnPos.getX()+0.5,spawnPos.getY(),spawnPos.getZ()+0.5);
-				var healthAttribute=boss.getAttribute(Attributes.MAX_HEALTH);
-				if(healthAttribute!=null){
-					healthAttribute.setBaseValue(bossHP);
-					boss.setHealth(boss.getMaxHealth());
-				}
-				boss.addEffect(new MobEffectInstance(MobEffects.REGENERATION,999999,0,false,false));
-				boss.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE,999999,0,false,false));
-				boss.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE,999999,0,false,false));
-				if(level instanceof ServerLevel serverLevel){
-					var ignored=boss.finalizeSpawn(serverLevel,level.getCurrentDifficultyAt(spawnPos),net.minecraft.world.entity.MobSpawnType.SPAWNER,null,null);
-				}
-				level.addFreshEntity(boss);
-				spawnedBossUUID=boss.getUUID();
-				level.playSound(null,getBlockPos(),NTrialsModSounds.BLOCK_TRIAL_SPAWNER_SPAWN.get(),SoundSource.BLOCKS,1.0f,1.0f);
-				setChanged();
-			}
-		}
-	}
-	private void handleBossKilled(){
-		if(level==null||level.isClientSide) return;
-		completeTrialTimer=20;
-		spawnedBossUUID=null;
-		setChanged();
-	}
-	private void generateLootRewardBoss(){
-		if(level==null||level.isClientSide||!(level instanceof ServerLevel serverLevel)) return;
-		String lootPath=this.bossLootTable==null||this.bossLootTable.isEmpty()?DEFAULT_BOSS_LOOT:this.bossLootTable;
-		ResourceLocation lootTableId;
-		LootTable lootTable;
-		try{
-			lootTableId=ResourceLocation.parse(lootPath);
-			lootTable=serverLevel.getServer().getLootData().getLootTable(lootTableId);
-			if(lootTable==LootTable.EMPTY) throw new IllegalArgumentException("empty loot table");
-		}catch(Exception ex){
-			lootTableId=ResourceLocation.parse(DEFAULT_BOSS_LOOT);
-			lootTable=serverLevel.getServer().getLootData().getLootTable(lootTableId);
-		}
-		LootParams lootParams=new LootParams.Builder(serverLevel).withParameter(LootContextParams.ORIGIN,Vec3.atCenterOf(getBlockPos())).create(LootContextParamSets.CHEST);
-		int pCount=Math.max(1,participatingPlayers.size());
-		List<ItemStack> baseLoot=lootTable.getRandomItems(lootParams);
-		List<ItemStack> allLootItems=new ArrayList<>();
-		for(int i=0;i<pCount;i++){
-			for(ItemStack item: baseLoot){
-				if(!item.isEmpty()) allLootItems.add(item.copy());
-			}
-		}
-		for(UUID playerUUID: new HashSet<>(participatingPlayers)){
-			if(!this.hasPlayerReceivedReward(playerUUID)) this.addPlayerWhoReceivedReward(playerUUID);
-		}
-		if(!allLootItems.isEmpty()) startLootAnimation(allLootItems);
-	}
-	private void updateBlockStateBoss(){
-		if(level==null||level.isClientSide()) return;
-		BlockState currentState=level.getBlockState(getBlockPos());
-		if(!(currentState.getBlock() instanceof TrialSpawnerBlock)) return;
-		TrialSpawnerBlock.TrialSpawnerState newState=getTrialSpawnerStateBoss();
-		if(currentState.getValue(TrialSpawnerBlock.STATE)!=newState){
-			level.setBlock(getBlockPos(),currentState.setValue(TrialSpawnerBlock.STATE,newState),3);
-		}
-	}
-	private TrialSpawnerBlock.@NotNull TrialSpawnerState getTrialSpawnerStateBoss(){
-		if(this.cooldownTimer>0){
-			return TrialSpawnerBlock.TrialSpawnerState.INACTIVE;
-		}else if(this.completeTrialTimer>0||this.isLootAnimating||(this.pendingLootItems!=null&&!this.pendingLootItems.isEmpty())){
-			return TrialSpawnerBlock.TrialSpawnerState.EJECTING_REWARD;
-		}else if(this.isBossKeyActivated&&spawnedBossUUID!=null){
-			return TrialSpawnerBlock.TrialSpawnerState.ACTIVE;
-		}else if(this.isBossActivated||this.isBossKeyActivated){
-			return TrialSpawnerBlock.TrialSpawnerState.ACTIVE;
-		}else{
-			return TrialSpawnerBlock.TrialSpawnerState.INACTIVE;
-		}
-	}
+    public SpawnerType getSpawnerType() {
+        BlockState state = getBlockState();
+        return state.getBlock() instanceof TrialSpawnerBlock ? state.getValue(TrialSpawnerBlock.TYPE) : SpawnerType.NORMAL;
+    }
 
-	// Shared Methods
-	private BlockPos findSpawnPosition(){
-		if(level==null) return getBlockPos();
-		for(int attempts=0;attempts<10;attempts++){
-			int x=getBlockPos().getX()+(level.random.nextInt(7)-3);
-			int z=getBlockPos().getZ()+(level.random.nextInt(7)-3);
-			int y=getBlockPos().getY();
-			for(int yOffset=-1;yOffset<=2;yOffset++){
-				BlockPos pos=new BlockPos(x,y+yOffset,z);
-				if(isValidSpawnPosition(pos)) return pos;
-			}
-		}
-		return getBlockPos().above();
-	}
-	private boolean isValidSpawnPosition(BlockPos pos){
-		if(level==null) return false;
-		boolean isSolid=level.getBlockState(pos.below()).isSolid();
-		return level.getBlockState(pos).isAir()&&level.getBlockState(pos.above()).isAir()&&isSolid;
-	}
-	private void startLootAnimation(List<ItemStack> lootItems){
-		this.isLootAnimating=true;
-		this.lootAnimationTick=0;
-		this.currentLootDropIndex=0;
-		this.pendingLootItems=new ArrayList<>(lootItems);
-		setChanged();
-		if(level==null) return;
-		level.playSound(null,getBlockPos(),NTrialsModSounds.BLOCK_TRIAL_SPAWNER_OPEN_SHUTTER.get(),SoundSource.BLOCKS,1.0f,1.0f);
-		level.playSound(null,getBlockPos(),NTrialsModSounds.BLOCK_TRIAL_SPAWNER_SPAWN_ITEM_BEGIN.get(),SoundSource.BLOCKS,0.8f,1.0f);
-		if(level!=null&&!level.isClientSide()) level.sendBlockUpdated(getBlockPos(),getBlockState(),getBlockState(),3);
-	}
-	private void tickLootAnimation(){
-		if(!isLootAnimating||pendingLootItems.isEmpty()){
-			stopLootAnimation();
-			return;
-		}
-		lootAnimationTick++;
-		if(lootAnimationTick%NTrialsServerConfig.CONFIG.spawner.lootDropInterval.get()==0&&currentLootDropIndex<pendingLootItems.size()) dropNextLootItem();
-		if(currentLootDropIndex>=pendingLootItems.size()) stopLootAnimation();
-	}
-	private void dropNextLootItem(){
-		if(level==null||level.isClientSide()||currentLootDropIndex>=pendingLootItems.size()) return;
-		ItemStack itemToDrop=pendingLootItems.get(currentLootDropIndex);
-		level.playSound(null,getBlockPos(),NTrialsModSounds.BLOCK_TRIAL_SPAWNER_EJECT_ITEM.get(),SoundSource.BLOCKS,0.7f,1.0f+(level.random.nextFloat()-0.5f)*0.4f);
-		double offsetX=(level.random.nextDouble()-0.5)*0.8;
-		double offsetZ=(level.random.nextDouble()-0.5)*0.8;
-		double offsetY=0.2+level.random.nextDouble()*0.3;
-		net.minecraft.world.entity.item.ItemEntity itemEntity=new net.minecraft.world.entity.item.ItemEntity(level,getBlockPos().getX()+0.5+offsetX,getBlockPos().getY()+1.0+offsetY,getBlockPos().getZ()+0.5+offsetZ,itemToDrop.copy());
-		itemEntity.setDeltaMovement(0.0,0.15,0.0);
-		level.addFreshEntity(itemEntity);
-		currentLootDropIndex++;
-		setChanged();
-	}
-	private void stopLootAnimation(){
-		this.isLootAnimating=false;
-		this.lootAnimationTick=0;
-		this.currentLootDropIndex=0;
-		this.pendingLootItems.clear();
-		setChanged();
-		if(level==null) return;
-		level.playSound(null,getBlockPos(),NTrialsModSounds.BLOCK_TRIAL_SPAWNER_CLOSE_SHUTTER.get(),SoundSource.BLOCKS,1.0f,1.0f);
-		if(level!=null&&!level.isClientSide()){
-			level.sendBlockUpdated(getBlockPos(),getBlockState(),getBlockState(),3);
-			//Boss-specific reset after loot animation
-			if(getSpawnerType()==TrialSpawnerBlock.SpawnerType.BOSS){
-				this.isBossKeyActivated=false;
-				this.bossSpawnTimer=-1;
-				this.spawnedBossUUID=null;
-				this.participatingPlayers.clear();
-				this.bossHP=NTrialsServerConfig.CONFIG.bossSpawner.baseBossHp.get();
-				this.cooldownTimer=NTrialsServerConfig.CONFIG.bossSpawner.maxCooldownTicks.get();
-				setChanged();
-			}else{
-				updateBlockStateNormal();
-			}
-		}
-	}
+    public boolean isBossType() {
+        return getSpawnerType() == SpawnerType.BOSS;
+    }
 
-	// Normal Spawner Methods
-	private void checkAndManageTrial(){
-		if(level==null||level.isClientSide()||!hasSpawnEntity()) return;
-		double range=14.0;
-		AABB searchArea=new AABB(
-				getBlockPos().getX()-range,getBlockPos().getY()-range,getBlockPos().getZ()-range,
-				getBlockPos().getX()+range,getBlockPos().getY()+range,getBlockPos().getZ()+range
-		);
-		List<Player> players=level.getEntitiesOfClass(Player.class,searchArea);
-		int playerCount=players.size();
-		boolean hasSurvivalPlayer=false, hasPlayerWithBadOmen=false;
-		for(Player player: players){
-			if(player instanceof ServerPlayer serverPlayer&&serverPlayer.gameMode.getGameModeForPlayer()==GameType.SURVIVAL){
-				hasSurvivalPlayer=true;
-				if(player.hasEffect(MobEffects.BAD_OMEN)){
-					player.removeEffect(MobEffects.BAD_OMEN);
-					player.addEffect(new MobEffectInstance(NTrialsModMobEffects.TRIAL_OMEN.get(),36000,0));
-				}
-				if(player.hasEffect(NTrialsModMobEffects.TRIAL_OMEN.get())) hasPlayerWithBadOmen=true;
-			}
-		}
-		if(hasPlayerWithBadOmen&&this.redstoneEnabled){
-			BlockState currentState=level.getBlockState(getBlockPos());
-			if(!currentState.getValue(TrialSpawnerBlock.OMINOUS)){
-				level.setBlock(getBlockPos(),currentState.setValue(TrialSpawnerBlock.OMINOUS,true),3);
-				this.setOminous(true);
-				level.playSound(null,getBlockPos(),NTrialsModSounds.BLOCK_TRIAL_SPAWNER_OMINOUS_ACTIVATE.get(),SoundSource.BLOCKS,1.0f,1.0f);
-			}
-			if(this.cooldownTime>0&&!this.shouldResetOminousOnCooldownEnd){
-				this.cooldownTime=0;
-			}
-		}
-		if(this.cooldownTime>0) return;
-		if(hasSurvivalPlayer&&!trialActive&&currentWave==0&&this.redstoneEnabled){
-			level.playSound(null,getBlockPos(),NTrialsModSounds.BLOCK_TRIAL_SPAWNER_DETECT_PLAYER.get(),SoundSource.BLOCKS,1.0f,1.0f);
-			startTrial();
-		}else if(playerCount==0&&trialActive&&spawnedEntities.isEmpty()){
-			stopTrial();
-		}else if(trialActive&&playerCount>0){
-			checkWaveCompletion();
-		}
-		updateBlockStateNormal();
-	}
-	private void updateBlockStateNormal(){
-		if(level==null||level.isClientSide()) return;
-		BlockState currentState=level.getBlockState(getBlockPos());
-		if(!(currentState.getBlock() instanceof TrialSpawnerBlock)) return;
-		TrialSpawnerBlock.TrialSpawnerState newState;
-		if(this.completeTrialTimer>0||this.isLootAnimating||(this.pendingLootItems!=null&&!this.pendingLootItems.isEmpty())){
-			newState=TrialSpawnerBlock.TrialSpawnerState.EJECTING_REWARD;
-		}else if(this.cooldownTime>NTrialsServerConfig.CONFIG.spawner.cooldownOminous.get()&&this.isOminous){
-			newState=TrialSpawnerBlock.TrialSpawnerState.COOLDOWN;
-		}else if(this.cooldownTime>0){
-			newState=TrialSpawnerBlock.TrialSpawnerState.COOLDOWN;
-		}else if(this.trialActive){
-			newState=TrialSpawnerBlock.TrialSpawnerState.ACTIVE;
-		}else if(!hasSpawnEntity()){
-			newState=TrialSpawnerBlock.TrialSpawnerState.INACTIVE;
-		}else{
-			newState=TrialSpawnerBlock.TrialSpawnerState.WAITING_FOR_PLAYERS;
-		}
-		if(currentState.getValue(TrialSpawnerBlock.STATE)!=newState){
-			level.setBlock(getBlockPos(),currentState.setValue(TrialSpawnerBlock.STATE,newState),3);
-		}
-	}
-	private void startTrial(){
-		trialActive=true;
-		currentWave=1;
-		spawnedEntities.clear();
-		updateMobCountBasedOnPlayers();
-		this.remainingMobs=Math.max(0,this.totalMobs);
-		startTrialTimer=20;
-	}
-	private void updateMobCountBasedOnPlayers(){
-		if(level==null||level.isClientSide()) return;
-		double scanRange=28.0;
-		AABB scanArea=new AABB(
-				getBlockPos().getX()-scanRange,getBlockPos().getY()-scanRange,getBlockPos().getZ()-scanRange,
-				getBlockPos().getX()+scanRange,getBlockPos().getY()+scanRange,getBlockPos().getZ()+scanRange
-		);
-		int playerCount=level.getEntitiesOfClass(Player.class,scanArea).size();
-		this.playersCount=playerCount;
-		boolean isBreeze=spawnEntity!=null&&spawnEntity==NTrialsModEntityTypes.BREEZE.get();
-		int extraPlayers=Math.max(0,playerCount-1);
-		if(isBreeze){
-			this.mobsPerWave=NTrialsServerConfig.CONFIG.spawner.breezeBaseMobsPerWave.get()+(extraPlayers*NTrialsServerConfig.CONFIG.spawner.breezeMobsAddedPerPlayer.get());
-			this.totalMobs=NTrialsServerConfig.CONFIG.spawner.breezeBaseTotalMobs.get()+(extraPlayers*NTrialsServerConfig.CONFIG.spawner.breezeTotalAddedPerPlayer.get());
-		}else{
-			this.mobsPerWave=NTrialsServerConfig.CONFIG.spawner.defaultBaseMobsPerWave.get()+(extraPlayers*NTrialsServerConfig.CONFIG.spawner.MobsAddedPerPlayer.get());
-			this.totalMobs=NTrialsServerConfig.CONFIG.spawner.defaultBaseTotalMobs.get()+(extraPlayers*NTrialsServerConfig.CONFIG.spawner.TotalAddedPerPlayer.get());
-		}
-		if(this.trialActive){
-			int alive=this.spawnedEntities.size();
-			this.remainingMobs=Math.max(0,this.totalMobs-alive);
-		}
-	}
-	private void stopTrial(){
-		trialActive=false;
-		currentWave=0;
-		remainingMobs=0;
-		cleanupSpawnedEntities();
-		spawnedEntities.clear();
-		updateBlockStateNormal();
-	}
-	private void spawnWave(){
-		if(level==null||spawnEntity==null) return;
-		BlockState currentState=level.getBlockState(getBlockPos());
-		boolean isOminousBlock=currentState.getValue(TrialSpawnerBlock.OMINOUS);
-		level.playSound(null,getBlockPos(),NTrialsModSounds.BLOCK_TRIAL_SPAWNER_SPAWN.get(),SoundSource.BLOCKS,1.0f,1.0f);
-		int toSpawn=Math.min(mobsPerWave,Math.max(0,remainingMobs));
-		for(int i=0;i<toSpawn;i++){
-			BlockPos spawnPos=findSpawnPosition();
-			net.minecraft.world.entity.Entity entity=spawnEntity.create(level);
-			if(entity!=null){
-				entity.setPos(spawnPos.getX()+0.5,spawnPos.getY(),spawnPos.getZ()+0.5);
-				if(entity instanceof net.minecraft.world.entity.Mob mob){
-					if(isOminousBlock) equipOminousMob(mob);
-					var ignored=mob.finalizeSpawn((ServerLevel)level,level.getCurrentDifficultyAt(spawnPos),net.minecraft.world.entity.MobSpawnType.SPAWNER,null,null);
-				}
-				level.addFreshEntity(entity);
-				spawnedEntities.add(entity.getUUID());
-				remainingMobs=Math.max(0,remainingMobs-1);
-				spawnSpawnParticles(getBlockPos(),isOminousBlock);
-			}
-		}
-	}
-	private void checkWaveCompletion(){
-		spawnedEntities.removeIf(uuid->{
-			if(level==null) return true;
-			net.minecraft.world.entity.Entity entity=((ServerLevel)level).getEntity(uuid);
-			return entity==null||!entity.isAlive();
-		});
-		int alive=spawnedEntities.size();
-		if(alive==0&&remainingMobs<=0){
-			completeTrial();
-			return;
-		}
-		int needed=mobsPerWave-alive;
-		if(needed>0&&remainingMobs>0&&spawnEntity!=null){
-			int spawnCount=Math.min(needed,remainingMobs);
-			if(level==null) return;
-			level.playSound(null,getBlockPos(),NTrialsModSounds.BLOCK_TRIAL_SPAWNER_SPAWN.get(),SoundSource.BLOCKS,1.0f,1.0f);
-			BlockState currentState=level.getBlockState(getBlockPos());
-			boolean isOminousBlock=currentState.getValue(TrialSpawnerBlock.OMINOUS);
-			for(int i=0;i<spawnCount;i++){
-				BlockPos spawnPos=findSpawnPosition();
-				net.minecraft.world.entity.Entity entity=spawnEntity.create(level);
-				if(entity!=null){
-					entity.setPos(spawnPos.getX()+0.5,spawnPos.getY(),spawnPos.getZ()+0.5);
-					if(entity instanceof net.minecraft.world.entity.Mob mob){
-						if(isOminousBlock) equipOminousMob(mob);
-						var ignored=mob.finalizeSpawn((ServerLevel)level,level.getCurrentDifficultyAt(spawnPos),net.minecraft.world.entity.MobSpawnType.SPAWNER,null,null);
-					}
-					level.addFreshEntity(entity);
-					spawnedEntities.add(entity.getUUID());
-					spawnSpawnParticles(getBlockPos(),isOminousBlock);
-					remainingMobs=Math.max(0,remainingMobs-1);
-				}
-			}
-		}
-	}
-	private void completeTrial(){
-		completeTrialTimer=20;
-	}
-	private void generateLootRewardNormal(){
-		if(level==null||level.isClientSide()||!(level instanceof ServerLevel serverLevel)) return;
-		BlockState currentState=level.getBlockState(getBlockPos());
-		boolean isOminousBlock=currentState.getValue(TrialSpawnerBlock.OMINOUS);
-		if(isOminousBlock) this.shouldResetOminousOnCooldownEnd=true;
-		String lootTableId=isOminousBlock?ominousLootTable:normalLootTable;
-		ResourceLocation lootTableLocation;
-		LootTable lootTable;
-		try{
-			lootTableLocation=ResourceLocation.parse(lootTableId);
-			lootTable=serverLevel.getServer().getLootData().getLootTable(lootTableLocation);
-			if(lootTable==LootTable.EMPTY) throw new IllegalArgumentException("empty loot table");
-		}catch(Exception e){
-			lootTableLocation=ResourceLocation.parse(normalLootTable);
-			lootTable=serverLevel.getServer().getLootData().getLootTable(lootTableLocation);
-		}
-		LootParams lootParams=new LootParams.Builder(serverLevel)
-				.withParameter(LootContextParams.ORIGIN,getBlockPos().getCenter())
-				.withParameter(LootContextParams.BLOCK_STATE,currentState)
-				.withParameter(LootContextParams.TOOL,ItemStack.EMPTY)
-				.create(LootContextParamSets.CHEST);
-		int lootMultiplier=Math.max(1,playersCount);
-		List<ItemStack> allLootItems=new ArrayList<>();
-		List<ItemStack> baseLoot=lootTable.getRandomItems(lootParams);
-		for(int i=0;i<lootMultiplier;i++){
-			for(ItemStack item: baseLoot){
-				if(!item.isEmpty()) allLootItems.add(item.copy());
-			}
-		}
-		if(!allLootItems.isEmpty()) startLootAnimation(allLootItems);
-	}
-	private void cleanupSpawnedEntities(){
-		if(level instanceof ServerLevel serverLevel){
-			spawnedEntities.forEach(uuid->{
-				net.minecraft.world.entity.Entity entity=serverLevel.getEntity(uuid);
-				if(entity!=null) entity.discard();
-			});
-		}
-	}
-	private void equipOminousMob(net.minecraft.world.entity.Mob mob){
-		if(level==null) return;
-		if(mob.getAttribute(Attributes.ATTACK_DAMAGE)!=null){
-			double currentDamage=Objects.requireNonNull(mob.getAttribute(Attributes.ATTACK_DAMAGE)).getBaseValue();
-			Objects.requireNonNull(mob.getAttribute(Attributes.ATTACK_DAMAGE)).setBaseValue(currentDamage*1.25);
-		}
-		net.minecraft.util.RandomSource random=level.random;
-		equipArmorPiece(mob,random,ARMOR_HELMETS,net.minecraft.world.entity.EquipmentSlot.HEAD,0.3f);
-		equipArmorPiece(mob,random,ARMOR_CHESTPLATES,net.minecraft.world.entity.EquipmentSlot.CHEST,0.3f);
-		equipArmorPiece(mob,random,ARMOR_LEGGINGS,net.minecraft.world.entity.EquipmentSlot.LEGS,0.3f);
-		equipArmorPiece(mob,random,ARMOR_BOOTS,net.minecraft.world.entity.EquipmentSlot.FEET,0.3f);
-		equipArmorPiece(mob,random,WEAPONS,net.minecraft.world.entity.EquipmentSlot.MAINHAND,0.5f);
-		addRandomEnchantments(mob);
-	}
-	private void equipArmorPiece(net.minecraft.world.entity.Mob mob,net.minecraft.util.RandomSource random,String[] items,net.minecraft.world.entity.EquipmentSlot slot,float chance){
-		if(random.nextFloat()<chance){
-			net.minecraft.world.item.Item item=ForgeRegistries.ITEMS.getValue(ResourceLocation.parse(items[random.nextInt(items.length)]));
-			if(item!=null){
-				ItemStack stack=new ItemStack(item);
-				mob.setItemSlot(slot,stack);
-				mob.setDropChance(slot,0.0f);
-			}
-		}
-	}
-	private void addRandomEnchantments(net.minecraft.world.entity.Mob mob){
-		if(level==null) return;
-		net.minecraft.util.RandomSource random=level.random;
-		if(random.nextFloat()>=0.4f) return;
-		net.minecraft.world.entity.EquipmentSlot[] slots={
-				net.minecraft.world.entity.EquipmentSlot.HEAD,net.minecraft.world.entity.EquipmentSlot.CHEST,
-				net.minecraft.world.entity.EquipmentSlot.LEGS,net.minecraft.world.entity.EquipmentSlot.FEET,
-				net.minecraft.world.entity.EquipmentSlot.MAINHAND
-		};
-		for(net.minecraft.world.entity.EquipmentSlot slot: slots){
-			ItemStack item=mob.getItemBySlot(slot);
-			if(!item.isEmpty()&&random.nextFloat()<0.3f){
-				if(slot==net.minecraft.world.entity.EquipmentSlot.MAINHAND){
-					if(random.nextBoolean())
-						item.enchant(net.minecraft.world.item.enchantment.Enchantments.SHARPNESS,random.nextInt(3)+1);
-					if(random.nextBoolean())
-						item.enchant(net.minecraft.world.item.enchantment.Enchantments.KNOCKBACK,random.nextInt(2)+1);
-				}else{
-					if(random.nextBoolean())
-						item.enchant(net.minecraft.world.item.enchantment.Enchantments.ALL_DAMAGE_PROTECTION,random.nextInt(3)+1);
-					if(random.nextBoolean())
-						item.enchant(net.minecraft.world.item.enchantment.Enchantments.UNBREAKING,random.nextInt(2)+1);
-				}
-				mob.setItemSlot(slot,item);
-			}
-		}
-	}
-	private void spawnSpawnParticles(BlockPos center,boolean isOminous){
-		if(level==null) return;
-		ParticleOptions particle=isOminous?ParticleTypes.SOUL_FIRE_FLAME:ParticleTypes.FLAME;
-		for(int i=0;i<10;i++){
-			double x=center.getX()+0.5+(level.random.nextDouble()-0.5)*4;
-			double y=center.getY()+0.5+(level.random.nextDouble()-0.5)*4;
-			double z=center.getZ()+0.5+(level.random.nextDouble()-0.5)*4;
-			double dist=Math.sqrt(Math.pow(x-center.getX()-0.5,2)+Math.pow(y-center.getY()-0.5,2)+Math.pow(z-center.getZ()-0.5,2));
-			if(dist<=2.0)
-				level.addParticle(particle,x,y,z,(level.random.nextDouble()-0.5)*0.05,level.random.nextDouble()*0.1,(level.random.nextDouble()-0.5)*0.05);
-		}
-	}
-	private void spawnRandomOminousEffect(){
-		if(level==null||OMNIOUS_EFFECTS.isEmpty()) return;
-		MobEffect selectedEffect=OMNIOUS_EFFECTS.get(level.random.nextInt(OMNIOUS_EFFECTS.size()));
-		BlockPos effectPos=findEffectPosition();
-		if(effectPos==null) return;
-		AreaEffectCloud cloud=new AreaEffectCloud(EntityType.AREA_EFFECT_CLOUD,level);
-		cloud.setPos(effectPos.getX()+0.5,effectPos.getY()+0.5,effectPos.getZ()+0.5);
-		cloud.setRadius(3.0f);
-		cloud.setDuration(200);
-		cloud.addEffect(new MobEffectInstance(selectedEffect,200,0));
-		cloud.setParticle(ParticleTypes.ENTITY_EFFECT);
-		level.addFreshEntity(cloud);
-	}
-	private BlockPos findEffectPosition(){
-		if(level==null) return getBlockPos();
-		double radius=10.0;
-		for(int attempts=0;attempts<20;attempts++){
-			double dx=(level.random.nextDouble()-0.5)*2*radius;
-			double dz=(level.random.nextDouble()-0.5)*2*radius;
-			if(Math.sqrt(dx*dx+dz*dz)>radius) continue;
-			int x=getBlockPos().getX()+(int)dx;
-			int z=getBlockPos().getZ()+(int)dz;
-			int y=getBlockPos().getY();
-			for(int yOffset=-2;yOffset<=3;yOffset++){
-				BlockPos pos=new BlockPos(x,y+yOffset,z);
-				boolean isSolid=level.getBlockState(pos.below()).isSolid();
-				if(level.getBlockState(pos).isAir()&&level.getBlockState(pos.above()).isAir()&&isSolid) return pos;
-			}
-		}
-		return null;
-	}
+    public boolean isOminousBlock() {
+        BlockState state = getBlockState();
+        return state.getBlock() instanceof TrialSpawnerBlock && state.getValue(TrialSpawnerBlock.OMINOUS);
+    }
 
-	// NBT
-	@Override
-	public void load(@NotNull CompoundTag tag){
-		super.load(tag);
-		// Normal fields
-		this.cooldownTime=tag.getInt("CooldownTime");
-		this.isOminous=tag.getBoolean("Ominous");
-		this.tickCount=tag.getInt("TickCount");
-		this.shouldResetOminousOnCooldownEnd=tag.getBoolean("ShouldResetOminousOnCooldownEnd");
-		this.mobsPerWave=tag.contains("MobsPerWave")?tag.getInt("MobsPerWave"):this.mobsPerWave;
-		if(this.mobsPerWave<=0) this.mobsPerWave=NTrialsServerConfig.CONFIG.spawner.defaultBaseMobsPerWave.get();
-		if(tag.contains("TotalMobs")) this.totalMobs=tag.getInt("TotalMobs");
-		else if(tag.contains("MaxWaves")){
-			int oldMaxWaves=tag.getInt("MaxWaves");
-			if(oldMaxWaves<=0) oldMaxWaves=5;
-			this.totalMobs=oldMaxWaves*this.mobsPerWave;
-		}
-		if(this.totalMobs<=0) this.totalMobs=NTrialsServerConfig.CONFIG.spawner.defaultBaseTotalMobs.get();
-		this.remainingMobs=tag.contains("RemainingMobs")?tag.getInt("RemainingMobs"):this.totalMobs;
-		this.currentWave=tag.contains("CurrentWave")?tag.getInt("CurrentWave"):0;
-		this.trialActive=tag.getBoolean("TrialActive");
-		this.startTrialTimer=tag.contains("StartTrialTimer")?tag.getInt("StartTrialTimer"):-1;
-		if(tag.contains("NormalLootTable")) this.normalLootTable=tag.getString("NormalLootTable");
-		if(tag.contains("OminousLootTable")) this.ominousLootTable=tag.getString("OminousLootTable");
-		this.isLootAnimating=tag.getBoolean("IsLootAnimating");
-		this.lootAnimationTick=tag.getInt("LootAnimationTick");
-		this.currentLootDropIndex=tag.getInt("CurrentLootDropIndex");
-		if(tag.contains("PendingLootItems")){
-			this.pendingLootItems.clear();
-			ListTag lootItemsTag=tag.getList("PendingLootItems",10);
-			for(int i=0;i<lootItemsTag.size();i++) this.pendingLootItems.add(ItemStack.of(lootItemsTag.getCompound(i)));
-		}
-		if(tag.contains("SpawnEntity")){
-			try{
-				ResourceLocation entityLocation=ResourceLocation.parse(tag.getString("SpawnEntity"));
-				this.spawnEntity=ForgeRegistries.ENTITY_TYPES.getValue(entityLocation);
-			}catch(Exception ignored){
-				this.spawnEntity=null;
-			}
-		}else this.spawnEntity=null;
-		if(tag.contains("SpawnedEntities")){
-			this.spawnedEntities.clear();
-			CompoundTag spawnedTag=tag.getCompound("SpawnedEntities");
-			for(String key: spawnedTag.getAllKeys()){
-				try{
-					this.spawnedEntities.add(UUID.fromString(key));
-				}catch(IllegalArgumentException ignored){
-				}
-			}
-		}
-		if(level!=null&&!level.isClientSide()&&this.spawnEntity!=null) syncToClients();
-		if(tag.contains("VaultTag")) this.vaultTag=tag.getString("VaultTag");
-		this.redstoneEnabled=!tag.contains("RedstoneEnabled")||tag.getBoolean("RedstoneEnabled");
-		// Boss fields
-		if(tag.contains("key_tag")) this.keyTag=tag.getString("key_tag");
-		this.isBossActivated=tag.getBoolean("IsActivated");
-		this.isBossKeyActivated=tag.getBoolean("IsKeyActivated");
-		this.bossSpawnTimer=tag.getInt("SpawnTimer");
-		this.bossHP=tag.getInt("BossHP");
-		this.completeTrialTimer=tag.getInt("CompleteTrialTimer");
-		this.cooldownTimer=tag.getInt("CooldownTimer");
-		if(tag.hasUUID("SpawnedBossUUID")) this.spawnedBossUUID=tag.getUUID("SpawnedBossUUID");
-		if(tag.contains("BossMobType")){
-			try{
-				String mobId=tag.getString("BossMobType");
-				EntityType<?> type=ForgeRegistries.ENTITY_TYPES.getValue(ResourceLocation.parse(mobId));
-				if(type!=null) this.bossMobType=type;
-			}catch(Exception ignored){
-			}
-		}
-		if(tag.contains("BossLootTable")) this.bossLootTable=tag.getString("BossLootTable");
-		playersWhoReceivedReward.clear();
-		ListTag playersRewardTag=tag.getList("PlayersWhoReceivedReward",8);
-		for(int i=0;i<playersRewardTag.size();i++){
-			try{
-				playersWhoReceivedReward.add(UUID.fromString(playersRewardTag.getString(i)));
-			}catch(IllegalArgumentException ignored){
-			}
-		}
-		participatingPlayers.clear();
-		ListTag participatingPlayersTag=tag.getList("ParticipatingPlayers",8);
-		for(int i=0;i<participatingPlayersTag.size();i++){
-			try{
-				participatingPlayers.add(UUID.fromString(participatingPlayersTag.getString(i)));
-			}catch(IllegalArgumentException ignored){
-			}
-		}
-	}
-	@Override
-	protected void saveAdditional(@NotNull CompoundTag tag){
-		super.saveAdditional(tag);
-		// Normal fields
-		tag.putInt("CooldownTime",this.cooldownTime);
-		tag.putBoolean("Ominous",this.isOminous);
-		tag.putInt("TickCount",this.tickCount);
-		tag.putBoolean("ShouldResetOminousOnCooldownEnd",this.shouldResetOminousOnCooldownEnd);
-		tag.putInt("MobsPerWave",this.mobsPerWave);
-		tag.putInt("TotalMobs",this.totalMobs);
-		tag.putInt("RemainingMobs",this.remainingMobs);
-		tag.putInt("CurrentWave",this.currentWave);
-		tag.putBoolean("TrialActive",this.trialActive);
-		tag.putInt("StartTrialTimer",this.startTrialTimer);
-		tag.putString("NormalLootTable",this.normalLootTable);
-		tag.putString("OminousLootTable",this.ominousLootTable);
-		tag.putBoolean("IsLootAnimating",this.isLootAnimating);
-		tag.putInt("LootAnimationTick",this.lootAnimationTick);
-		tag.putInt("CurrentLootDropIndex",this.currentLootDropIndex);
-		ListTag lootItemsTag=new ListTag();
-		for(ItemStack item: this.pendingLootItems){
-			CompoundTag itemTag=new CompoundTag();
-			item.save(itemTag);
-			lootItemsTag.add(itemTag);
-		}
-		tag.put("PendingLootItems",lootItemsTag);
-		if(this.spawnEntity!=null){
-			ResourceLocation entityLocation=ForgeRegistries.ENTITY_TYPES.getKey(this.spawnEntity);
-			if(entityLocation!=null) tag.putString("SpawnEntity",entityLocation.toString());
-		}
-		CompoundTag spawnedTag=new CompoundTag();
-		for(UUID uuid: this.spawnedEntities) spawnedTag.putBoolean(uuid.toString(),true);
-		tag.put("SpawnedEntities",spawnedTag);
-		tag.putString("VaultTag",vaultTag);
-		tag.putBoolean("RedstoneEnabled",this.redstoneEnabled);
-		// Boss fields
-		tag.putString("key_tag",keyTag);
-		tag.putBoolean("IsActivated",isBossActivated);
-		tag.putBoolean("IsKeyActivated",isBossKeyActivated);
-		tag.putInt("SpawnTimer",bossSpawnTimer);
-		tag.putInt("BossHP",bossHP);
-		tag.putInt("CompleteTrialTimer",completeTrialTimer);
-		tag.putInt("CooldownTimer",cooldownTimer);
-		if(spawnedBossUUID!=null) tag.putUUID("SpawnedBossUUID",spawnedBossUUID);
-		if(bossMobType!=null) tag.putString("BossMobType",EntityType.getKey(bossMobType).toString());
-		tag.putString("BossLootTable",bossLootTable==null?"":bossLootTable);
-		ListTag participatingPlayersTag=new ListTag();
-		for(UUID uuid: participatingPlayers) participatingPlayersTag.add(StringTag.valueOf(uuid.toString()));
-		tag.put("ParticipatingPlayers",participatingPlayersTag);
-		ListTag playersRewardTag=new ListTag();
-		for(UUID uuid: playersWhoReceivedReward) playersRewardTag.add(StringTag.valueOf(uuid.toString()));
-		tag.put("PlayersWhoReceivedReward",playersRewardTag);
-	}
+    @Nullable
+    public EntityType<?> getEffectiveSpawnEntity() {
+        if (spawnEntity != null) return spawnEntity;
+        return isBossType() ? NTrialsModEntityTypes.BREEZE_BOSS.get() : null;
+    }
 
-	// Getters/Setters
-	// Normal
-	public void setCooldownTime(int cooldownTime){
-		this.cooldownTime=cooldownTime;
-		setChanged();
-	}
-	public int getCooldownTime(){
-		return this.cooldownTime;
-	}
-	public boolean isOminous(){
-		return isOminous;
-	}
-	public void setOminous(boolean ominous){
-		this.isOminous=ominous;
-		setChanged();
-	}
-	public int getClientTickCount(){
-		return clientTickCount;
-	}
-	public void setRedstoneEnabled(boolean enabled){
-		this.redstoneEnabled=enabled;
-		setChanged();
-	}
-	@Nullable
-	public EntityType<?> getSpawnEntity(){
-		return spawnEntity;
-	}
-	public void setSpawnEntity(@Nullable EntityType<?> spawnEntity){
-		this.spawnEntity=spawnEntity;
-		this.hasBeenSynced=false;
-		setChanged();
-		syncToClients();
-		if(level!=null&&!level.isClientSide()){
-			level.sendBlockUpdated(getBlockPos(),getBlockState(),getBlockState(),3);
-		}
-	}
-	public void setNormalLootTable(String lootTable){
-		if(lootTable!=null) this.normalLootTable=lootTable;
-		setChanged();
-		if(level!=null&&!level.isClientSide()) level.sendBlockUpdated(getBlockPos(),getBlockState(),getBlockState(),3);
-	}
-	public void setOminousLootTable(String lootTable){
-		if(lootTable!=null) this.ominousLootTable=lootTable;
-		setChanged();
-		if(level!=null&&!level.isClientSide()) level.sendBlockUpdated(getBlockPos(),getBlockState(),getBlockState(),3);
-	}
-	public void setVaultTag(String tag){
-		this.vaultTag=tag==null?"":tag;
-		setChanged();
-		if(level!=null&&!level.isClientSide()) level.sendBlockUpdated(getBlockPos(),getBlockState(),getBlockState(),3);
-	}
-	public boolean hasSpawnEntity(){
-		return this.spawnEntity!=null;
-	}
-	// Boss
-	public void setKeyTag(String tag){
-		this.keyTag=tag==null?"":tag;
-		setChanged();
-		if(level!=null&&!level.isClientSide()) level.sendBlockUpdated(getBlockPos(),getBlockState(),getBlockState(),3);
-	}
-	public String getKeyTag(){
-		return keyTag;
-	}
-	public EntityType<?> getBossMobType(){
-		return bossMobType;
-	}
-	public void setBossMobType(EntityType<?> type){
-		if(type!=null){
-			this.bossMobType=type;
-			setChanged();
-			if(level!=null&&!level.isClientSide()){
-				level.sendBlockUpdated(getBlockPos(),getBlockState(),getBlockState(),3);
-			}
-		}
-	}
-	public void setBossLootTable(String loot){
-		this.bossLootTable=loot==null?"":loot;
-		setChanged();
-		if(level!=null&&!level.isClientSide()) level.sendBlockUpdated(getBlockPos(),getBlockState(),getBlockState(),3);
-	}
-	public boolean hasPlayerReceivedReward(UUID playerUuid){
-		return playersWhoReceivedReward.contains(playerUuid);
-	}
-	public void addPlayerWhoReceivedReward(UUID playerUuid){
-		playersWhoReceivedReward.add(playerUuid);
-		setChanged();
-	}
-	public int getCooldownTimer(){
-		return cooldownTimer;
-	}
-	public boolean isBossActivated(){
-		return isBossActivated;
-	}
-	public boolean isBossKeyActivated(){
-		return isBossKeyActivated;
-	}
+    private boolean isBreeze() {
+        return getEffectiveSpawnEntity() == NTrialsModEntityTypes.BREEZE.get();
+    }
 
-	// Sync
-	private void syncToClients(){
-		if(level!=null&&!level.isClientSide()&&level instanceof ServerLevel serverLevel){
-			NetworkHandler.INSTANCE.send(PacketDistributor.TRACKING_CHUNK.with(()->serverLevel.getChunkAt(getBlockPos())),new TrialSpawnerSyncPacket(getBlockPos(),this.spawnEntity));
-		}
-	}
-	@Override
-	public @NotNull CompoundTag getUpdateTag(){
-		CompoundTag tag=super.getUpdateTag();
-		this.saveAdditional(tag);
-		return tag;
-	}
-	@Override
-	public void handleUpdateTag(CompoundTag tag){
-		super.handleUpdateTag(tag);
-		this.load(tag);
-	}
-	@Override
-	public net.minecraft.network.protocol.Packet<net.minecraft.network.protocol.game.ClientGamePacketListener> getUpdatePacket(){
-		return net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket.create(this);
-	}
+    private int getBaseMobsPerWave() {
+        if (mobsPerWaveOverride > 0) return mobsPerWaveOverride;
+        return (isBossType() || isBreeze()) ? 1 : 3;
+    }
+
+    private int getBaseTotalMobs() {
+        if (totalMobsOverride > 0) return totalMobsOverride;
+        if (isBossType()) return 1;
+        return isBreeze() ? 3 : 6;
+    }
+
+    private int getMobsPerPlayer() {
+        if (mobsPerPlayerOverride >= 0) return mobsPerPlayerOverride;
+        return isBossType() ? 0 : 1;
+    }
+
+    private int getTotalPerPlayer() {
+        if (totalPerPlayerOverride >= 0) return totalPerPlayerOverride;
+        return isBossType() ? 0 : 2;
+    }
+
+    private int getCooldownTicks() {
+        return cooldownTicksOverride > 0 ? cooldownTicksOverride : DEFAULT_COOLDOWN_TICKS;
+    }
+
+    private double getDetectionRange() {
+        if (detectionRangeOverride > 0) return detectionRangeOverride;
+        return isBossType() ? 8.0 : 14.0;
+    }
+
+    private int getSpawnRange() {
+        return spawnRangeOverride > 0 ? spawnRangeOverride : 4;
+    }
+
+    public boolean isRequiresKey() {
+        return requiresKeyOverride != null ? requiresKeyOverride : isBossType();
+    }
+
+    private Item getEffectiveKeyItem() {
+        Item custom = TrialNbtHelper.parseItem(keyItem);
+        return custom != null ? custom : NTrialsModItems.OMINOUS_TRIAL_KEY.get();
+    }
+
+    private int getBaseBossHp() {
+        if (bossHpOverride >= 0) return bossHpOverride;
+        return isBossType() ? 200 : 0;
+    }
+
+    private float getHpPerPlayer() {
+        if (hpPerPlayerOverride > 0) return hpPerPlayerOverride;
+        return isBossType() ? 1.5f : 1.0f;
+    }
+
+    private boolean isOncePerPlayer() {
+        return oncePerPlayerOverride != null ? oncePerPlayerOverride : isBossType();
+    }
+
+    // --- Ticking ---
+
+    public void tickServer(Level level) {
+        if (level instanceof ServerLevel serverLevel) {
+            tickServer(serverLevel);
+        }
+    }
+
+    private void tickServer(ServerLevel serverLevel) {
+        tickCount++;
+
+        if (cooldown > 0) {
+            cooldown--;
+            if (cooldown == 0 && resetOminousAfterCooldown) {
+                setOminousBlockState(serverLevel, false);
+                resetOminousAfterCooldown = false;
+                setChanged();
+            }
+        }
+
+        if (startDelayTimer > 0 && --startDelayTimer == 0) {
+            spawnMobs(serverLevel, Math.min(currentMobsPerWave, Math.max(0, remainingMobs)));
+        }
+
+        if (completeDelayTimer > 0 && --completeDelayTimer == 0) {
+            finishTrialAndEjectLoot(serverLevel);
+        }
+
+        if (lootEjector.isActive()) {
+            boolean changed = lootEjector.tick(
+                    serverLevel, worldPosition,
+                    null,
+                    NTrialsModSounds.BLOCK_TRIAL_SPAWNER_EJECT_ITEM.get(),
+                    NTrialsModSounds.BLOCK_TRIAL_SPAWNER_CLOSE_SHUTTER.get(),
+                    0.8, 0.15,
+                    null,
+                    () -> {
+                        syncBlockState(serverLevel);
+                        markAndSync();
+                    }
+            );
+            if (changed) setChanged();
+        }
+
+        if (tickCount % 100 == 0 && getEffectiveSpawnEntity() != null && !trialActive && cooldown == 0) {
+            boolean soul = isOminousBlock() || isBossType();
+            serverLevel.playSound(null, worldPosition,
+                    soul ? NTrialsModSounds.BLOCK_TRIAL_SPAWNER_AMBIENT_OMINOUS.get() : NTrialsModSounds.BLOCK_TRIAL_SPAWNER_AMBIENT.get(),
+                    SoundSource.BLOCKS, soul ? 0.8f : 0.6f, 1.0f);
+        }
+
+        if (tickCount % 10 == 0) {
+            if (trialActive) {
+                manageActiveWave(serverLevel);
+                syncBlockState(serverLevel);
+            }
+            if (tickCount % 20 == 0) {
+                manageTrial(serverLevel);
+            }
+        }
+
+        if (trialActive && isOminousBlock() && !isBossType() && tickCount % 600 == 0) {
+            spawnOminousCloud(serverLevel);
+        }
+    }
+
+    public void tickClient(Level level, BlockPos pos, BlockState state) {
+        clientTickCount++;
+        if (!(state.getBlock() instanceof TrialSpawnerBlock)) return;
+
+        boolean ominous = state.getValue(TrialSpawnerBlock.OMINOUS);
+        boolean soulFlame = ominous || state.getValue(TrialSpawnerBlock.TYPE) == SpawnerType.BOSS;
+        TrialSpawnerState spawnerState = state.getValue(TrialSpawnerBlock.STATE);
+
+        // Smooth state-dependent mob rotation speed
+        oSpin = spin;
+        float speed = switch (spawnerState) {
+            case ACTIVE -> 16.0f;
+            case EJECTING_REWARD -> 8.0f;
+            case WAITING_FOR_PLAYERS -> 4.0f;
+            case INACTIVE, COOLDOWN -> 0.0f;
+        };
+        spin = (spin + speed) % 360.0f;
+
+        if (ominous && !wasOminous) {
+            TrialSpawnerParticles.spawnClientBurst(level, pos, true, 20);
+            wasOminous = true;
+        } else if (!ominous) {
+            wasOminous = false;
+        }
+
+        if (lastClientState != spawnerState
+                && (spawnerState == TrialSpawnerState.WAITING_FOR_PLAYERS || spawnerState == TrialSpawnerState.ACTIVE)) {
+            TrialSpawnerParticles.spawnClientBurst(level, pos, soulFlame, 15);
+        }
+        lastClientState = spawnerState;
+
+        if ((spawnerState == TrialSpawnerState.WAITING_FOR_PLAYERS || spawnerState == TrialSpawnerState.ACTIVE)
+                && clientTickCount % 10 == 0) {
+            TrialSpawnerParticles.spawnClientAmbient(level, pos, soulFlame);
+        }
+    }
+
+    // --- Core trial management ---
+
+    private void manageTrial(ServerLevel serverLevel) {
+        if (getEffectiveSpawnEntity() == null) {
+            syncBlockState(serverLevel);
+            return;
+        }
+
+        boolean redstoneDisabled = serverLevel.hasNeighborSignal(worldPosition);
+        List<Player> detected = findEligiblePlayers(serverLevel, getDetectionRange(), true);
+
+        if (!isRequiresKey() && !isBossType() && !redstoneDisabled) {
+            boolean hasTrialOmen = false;
+            for (Player player : detected) {
+                MobEffectInstance badOmen = player.getEffect(MobEffects.BAD_OMEN);
+                if (badOmen != null) {
+                    int duration = 18000 * (badOmen.getAmplifier() + 1);
+                    player.removeEffect(MobEffects.BAD_OMEN);
+                    player.addEffect(new MobEffectInstance(NTrialsModMobEffects.TRIAL_OMEN.get(), duration, 0));
+                }
+                if (player.hasEffect(NTrialsModMobEffects.TRIAL_OMEN.get())) {
+                    hasTrialOmen = true;
+                }
+            }
+            if (hasTrialOmen) {
+                if (!isOminousBlock()) {
+                    setOminousBlockState(serverLevel, true);
+                    serverLevel.playSound(null, worldPosition, NTrialsModSounds.BLOCK_TRIAL_SPAWNER_OMINOUS_ACTIVATE.get(), SoundSource.BLOCKS, 1.0f, 1.0f);
+                }
+                if (cooldown > 0 && !resetOminousAfterCooldown) {
+                    cooldown = 0;
+                    setChanged();
+                }
+            }
+        }
+
+        if (cooldown > 0 || lootEjector.isActive() || completeDelayTimer > 0) {
+            syncBlockState(serverLevel);
+            return;
+        }
+
+        playerDetected = !detected.isEmpty();
+
+        if (!trialActive) {
+            if (!isRequiresKey() && playerDetected && !redstoneDisabled) {
+                serverLevel.playSound(null, worldPosition, NTrialsModSounds.BLOCK_TRIAL_SPAWNER_DETECT_PLAYER.get(), SoundSource.BLOCKS, 1.0f, 1.0f);
+                startTrial(serverLevel, detected, 20);
+            }
+        } else if (!isRequiresKey()) {
+            for (Player p : detected) {
+                if (activePlayers.add(p.getUUID())) {
+                    recalculateCounts();
+                }
+            }
+        }
+
+        syncBlockState(serverLevel);
+    }
+
+    private void startTrial(ServerLevel serverLevel, List<Player> initialPlayers, int delayTicks) {
+        trialActive = true;
+        spawnedEntities.clear();
+        activePlayers.clear();
+        for (Player p : initialPlayers) {
+            activePlayers.add(p.getUUID());
+        }
+        recalculateCounts();
+        remainingMobs = Math.max(1, getBaseTotalMobs() + Math.max(0, activePlayers.size() - 1) * getTotalPerPlayer());
+        startDelayTimer = Math.max(1, delayTicks);
+        setChanged();
+        syncBlockState(serverLevel);
+    }
+
+    private void recalculateCounts() {
+        int extraPlayers = Math.max(0, activePlayers.size() - 1);
+        currentMobsPerWave = Math.max(1, getBaseMobsPerWave() + extraPlayers * getMobsPerPlayer());
+    }
+
+    private void manageActiveWave(ServerLevel serverLevel) {
+        if (startDelayTimer > 0 || completeDelayTimer > 0) return;
+
+        double keepAliveRange = Math.max(24.0, getDetectionRange() * 2.0);
+        boolean anyPlayerNearby = hasAnyPlayerNearby(serverLevel, keepAliveRange);
+
+        spawnedEntities.removeIf(uuid -> {
+            Entity entity = serverLevel.getEntity(uuid);
+            if (entity == null) {
+                return anyPlayerNearby;
+            }
+            return !entity.isAlive();
+        });
+
+        int alive = spawnedEntities.size();
+        if (alive == 0 && remainingMobs <= 0) {
+            if (anyPlayerNearby) {
+                completeDelayTimer = 10;
+                setChanged();
+            }
+            return;
+        }
+
+        int needed = currentMobsPerWave - alive;
+        if (needed > 0 && remainingMobs > 0) {
+            spawnMobs(serverLevel, Math.min(needed, remainingMobs));
+        }
+    }
+
+    private boolean hasAnyPlayerNearby(ServerLevel level, double range) {
+        AABB box = new AABB(worldPosition).inflate(range);
+        for (Player player : level.getEntitiesOfClass(Player.class, box)) {
+            if (player.isAlive() && !player.isSpectator()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void spawnMobs(ServerLevel serverLevel, int count) {
+        EntityType<?> type = getEffectiveSpawnEntity();
+        if (type == null || count <= 0) return;
+
+        boolean ominous = isOminousBlock();
+        boolean soulFlame = ominous || isBossType();
+        serverLevel.playSound(null, worldPosition, NTrialsModSounds.BLOCK_TRIAL_SPAWNER_SPAWN.get(), SoundSource.BLOCKS, 1.0f, 1.0f);
+
+        int baseHp = getBaseBossHp();
+        int playerCount = Math.max(1, activePlayers.size());
+        int scaledHp = baseHp;
+        if (baseHp > 0 && playerCount > 1) {
+            for (int i = 1; i < playerCount; i++) {
+                scaledHp = (int) (scaledHp * getHpPerPlayer());
+            }
+        }
+
+        for (int i = 0; i < count; i++) {
+            BlockPos spawnPos = findSpawnPosition(serverLevel);
+            Entity entity = type.create(serverLevel);
+            if (entity == null) continue;
+
+            entity.setPos(spawnPos.getX() + 0.5, spawnPos.getY(), spawnPos.getZ() + 0.5);
+            if (entity instanceof Mob mob) {
+                mob.setPersistenceRequired();
+                if (scaledHp > 0) {
+                    AttributeInstance maxHealth = mob.getAttribute(Attributes.MAX_HEALTH);
+                    if (maxHealth != null) {
+                        maxHealth.setBaseValue(scaledHp);
+                        mob.setHealth(mob.getMaxHealth());
+                    }
+                }
+                ForgeEventFactory.onFinalizeSpawn(mob, serverLevel, serverLevel.getCurrentDifficultyAt(spawnPos), MobSpawnType.SPAWNER, null, null);
+                if (ominous && !isBossType()) {
+                    equipOminousMob(serverLevel, mob);
+                }
+            }
+
+            serverLevel.addFreshEntity(entity);
+            spawnedEntities.add(entity.getUUID());
+            remainingMobs = Math.max(0, remainingMobs - 1);
+            TrialSpawnerParticles.sendServerBurst(serverLevel, worldPosition, soulFlame, 10);
+        }
+        setChanged();
+    }
+
+    private void finishTrialAndEjectLoot(ServerLevel serverLevel) {
+        boolean ominous = isOminousBlock();
+        if (ominous && !isBossType()) {
+            resetOminousAfterCooldown = true;
+        }
+
+        String defaultPath = isBossType() ? DEFAULT_BOSS_LOOT : (ominous ? DEFAULT_OMINOUS_LOOT : DEFAULT_NORMAL_LOOT);
+        String chosenPath = (ominous && !isBossType()) ? ominousLootTable : lootTable;
+        LootTable table = TrialNbtHelper.resolveLootTable(serverLevel, chosenPath, defaultPath);
+
+        LootParams params = new LootParams.Builder(serverLevel)
+                .withParameter(LootContextParams.ORIGIN, Vec3.atCenterOf(worldPosition))
+                .create(LootContextParamSets.CHEST);
+
+        int rewardCount;
+        if (isOncePerPlayer()) {
+            int unrewarded = 0;
+            for (UUID uuid : activePlayers) {
+                if (!rewardedPlayers.contains(uuid)) {
+                    unrewarded++;
+                }
+            }
+            rewardCount = Math.max(1, unrewarded);
+        } else {
+            rewardCount = Math.max(1, activePlayers.size());
+        }
+
+        List<ItemStack> baseLoot = table.getRandomItems(params);
+        List<ItemStack> allLoot = new ArrayList<>();
+        for (int i = 0; i < rewardCount; i++) {
+            for (ItemStack item : baseLoot) {
+                if (!item.isEmpty()) {
+                    allLoot.add(item.copy());
+                }
+            }
+        }
+        TrialNbtHelper.applyRewardTag(allLoot, rewardTag);
+
+        if (isOncePerPlayer()) {
+            rewardedPlayers.addAll(activePlayers);
+        }
+
+        trialActive = false;
+        remainingMobs = 0;
+        spawnedEntities.clear();
+        activePlayers.clear();
+        cooldown = getCooldownTicks();
+
+        if (!allLoot.isEmpty()) {
+            lootEjector.start(allLoot, DEFAULT_LOOT_INITIAL_DELAY, DEFAULT_LOOT_INTERVAL, DEFAULT_LOOT_CLOSE_DELAY);
+            serverLevel.playSound(null, worldPosition, NTrialsModSounds.BLOCK_TRIAL_SPAWNER_OPEN_SHUTTER.get(), SoundSource.BLOCKS, 1.0f, 1.0f);
+            serverLevel.playSound(null, worldPosition, NTrialsModSounds.BLOCK_TRIAL_SPAWNER_SPAWN_ITEM_BEGIN.get(), SoundSource.BLOCKS, 0.8f, 1.0f);
+        }
+
+        syncBlockState(serverLevel);
+        markAndSync();
+    }
+
+    // --- Interaction ---
+
+    public InteractionResult tryUse(ServerLevel serverLevel, Player player, ItemStack heldItem) {
+        if (heldItem.getItem() instanceof SpawnEggItem spawnEgg) {
+            if (!player.getAbilities().instabuild) {
+                player.displayClientMessage(Component.translatable("message.ntrials.spawner.creative_only"), true);
+                serverLevel.playSound(null, worldPosition, NTrialsModSounds.BLOCK_VAULT_REJECT_REWARDED_PLAYER.get(), SoundSource.BLOCKS, 1.0f, 1.0f);
+                return InteractionResult.FAIL;
+            }
+            EntityType<?> entityType = spawnEgg.getType(heldItem.getTag());
+            setSpawnEntity(entityType);
+            player.displayClientMessage(Component.translatable("message.ntrials.spawner.entity_set"), true);
+            return InteractionResult.SUCCESS;
+        }
+
+        if (cooldown > 0) {
+            if (isOncePerPlayer() && rewardedPlayers.contains(player.getUUID())) {
+                player.displayClientMessage(Component.translatable("message.ntrials.spawner.cooldown_defeated", TrialNbtHelper.formatCooldown(cooldown)), true);
+            } else {
+                player.displayClientMessage(Component.translatable("message.ntrials.spawner.cooldown", TrialNbtHelper.formatCooldown(cooldown)), true);
+            }
+            return InteractionResult.SUCCESS;
+        }
+
+        if (isRequiresKey()) {
+            if (isOncePerPlayer() && rewardedPlayers.contains(player.getUUID())) {
+                player.displayClientMessage(Component.translatable("message.ntrials.spawner.already_defeated"), true);
+                serverLevel.playSound(null, worldPosition, NTrialsModSounds.BLOCK_VAULT_REJECT_REWARDED_PLAYER.get(), SoundSource.BLOCKS, 1.0f, 1.0f);
+                return InteractionResult.FAIL;
+            }
+            if (heldItem.getItem() != getEffectiveKeyItem()) {
+                player.displayClientMessage(Component.translatable("message.ntrials.spawner.need_key", getEffectiveKeyItem().getDescription()), true);
+                serverLevel.playSound(null, worldPosition, NTrialsModSounds.BLOCK_VAULT_INSERT_ITEM_FAIL.get(), SoundSource.BLOCKS, 1.0f, 1.0f);
+                return InteractionResult.FAIL;
+            }
+            if (TrialNbtHelper.isWrongKeyTag(heldItem, keyTag)) {
+                player.displayClientMessage(Component.translatable("message.ntrials.spawner.wrong_key_tag"), true);
+                serverLevel.playSound(null, worldPosition, NTrialsModSounds.BLOCK_VAULT_INSERT_ITEM_FAIL.get(), SoundSource.BLOCKS, 1.0f, 1.0f);
+                return InteractionResult.FAIL;
+            }
+            if (trialActive || (!playerDetected && !player.getAbilities().instabuild)) {
+                return InteractionResult.FAIL;
+            }
+
+            List<Player> participants = findEligiblePlayers(serverLevel, Math.max(20.0, getDetectionRange() * 2.0), false);
+            if (!participants.contains(player)) {
+                participants.add(player);
+            }
+            startTrial(serverLevel, participants, 60);
+            serverLevel.playSound(null, worldPosition, NTrialsModSounds.BLOCK_TRIAL_SPAWNER_DETECT_PLAYER.get(), SoundSource.BLOCKS, 1.0f, 1.0f);
+            TrialSpawnerParticles.sendServerBurst(serverLevel, worldPosition, true, 15);
+            if (!player.getAbilities().instabuild) {
+                heldItem.shrink(1);
+            }
+            return InteractionResult.SUCCESS;
+        }
+
+        return InteractionResult.PASS;
+    }
+
+    // --- Helpers ---
+
+    private void equipOminousMob(ServerLevel serverLevel, Mob mob) {
+        AttributeInstance attack = mob.getAttribute(Attributes.ATTACK_DAMAGE);
+        if (attack != null) {
+            attack.setBaseValue(attack.getBaseValue() * 1.25);
+        }
+        LootTable eqTable = TrialNbtHelper.resolveLootTable(serverLevel, ominousEquipmentTable, DEFAULT_OMINOUS_EQUIPMENT);
+        LootParams params = new LootParams.Builder(serverLevel)
+                .withParameter(LootContextParams.ORIGIN, mob.position())
+                .create(LootContextParamSets.CHEST);
+
+        boolean holdsRanged = mob.getMainHandItem().getItem() instanceof ProjectileWeaponItem;
+        for (ItemStack item : eqTable.getRandomItems(params)) {
+            if (item.isEmpty()) continue;
+            if (item.getItem() instanceof ArmorItem armor) {
+                EquipmentSlot slot = armor.getEquipmentSlot();
+                if (mob.getItemBySlot(slot).isEmpty()) {
+                    mob.setItemSlot(slot, item);
+                    mob.setDropChance(slot, 0.0f);
+                }
+            } else if (!holdsRanged && mob.getMainHandItem().isEmpty()) {
+                mob.setItemSlot(EquipmentSlot.MAINHAND, item);
+                mob.setDropChance(EquipmentSlot.MAINHAND, 0.0f);
+            }
+        }
+    }
+
+    private void spawnOminousCloud(ServerLevel serverLevel) {
+        MobEffect effect = OMINOUS_CLOUD_EFFECTS.get(serverLevel.random.nextInt(OMINOUS_CLOUD_EFFECTS.size()));
+        BlockPos effectPos = findValidAirPos(serverLevel, 10, 20);
+        if (effectPos == null) return;
+        AreaEffectCloud cloud = new AreaEffectCloud(EntityType.AREA_EFFECT_CLOUD, serverLevel);
+        cloud.setPos(effectPos.getX() + 0.5, effectPos.getY() + 0.5, effectPos.getZ() + 0.5);
+        cloud.setRadius(3.0f);
+        cloud.setDuration(200);
+        cloud.addEffect(new MobEffectInstance(effect, 200, 0));
+        cloud.setParticle(ParticleTypes.ENTITY_EFFECT);
+        serverLevel.addFreshEntity(cloud);
+    }
+
+    private List<Player> findEligiblePlayers(ServerLevel level, double range, boolean requireLos) {
+        AABB box = new AABB(worldPosition).inflate(range);
+        List<Player> result = new ArrayList<>();
+        for (Player player : level.getEntitiesOfClass(Player.class, box)) {
+            if (!TrialNbtHelper.isEligibleTrialPlayer(player)) continue;
+            if (requireLos && !TrialNbtHelper.hasLineOfSight(level, worldPosition, player.getEyePosition())) continue;
+            result.add(player);
+        }
+        return result;
+    }
+
+    private BlockPos findSpawnPosition(ServerLevel level) {
+        BlockPos found = findValidAirPos(level, getSpawnRange(), 12);
+        return found != null ? found : worldPosition.above();
+    }
+
+    @Nullable
+    private BlockPos findValidAirPos(ServerLevel level, int radius, int attempts) {
+        for (int i = 0; i < attempts; i++) {
+            int dx = level.random.nextInt(radius * 2 + 1) - radius;
+            int dz = level.random.nextInt(radius * 2 + 1) - radius;
+            for (int dy = -1; dy <= 2; dy++) {
+                BlockPos pos = worldPosition.offset(dx, dy, dz);
+                if (level.getBlockState(pos).isAir()
+                        && level.getBlockState(pos.above()).isAir()
+                        && level.getBlockState(pos.below()).isFaceSturdy(level, pos.below(), Direction.UP)
+                        && TrialNbtHelper.hasLineOfSight(level, worldPosition, Vec3.atCenterOf(pos))) {
+                    return pos;
+                }
+            }
+        }
+        return null;
+    }
+
+    private void setOminousBlockState(ServerLevel level, boolean ominous) {
+        BlockState current = level.getBlockState(worldPosition);
+        if (current.getBlock() instanceof TrialSpawnerBlock && current.getValue(TrialSpawnerBlock.OMINOUS) != ominous) {
+            level.setBlock(worldPosition, current.setValue(TrialSpawnerBlock.OMINOUS, ominous), Block.UPDATE_ALL);
+        }
+    }
+
+    private void syncBlockState(ServerLevel level) {
+        BlockState current = level.getBlockState(worldPosition);
+        if (!(current.getBlock() instanceof TrialSpawnerBlock)) return;
+        TrialSpawnerState target = computeDesiredState();
+        if (current.getValue(TrialSpawnerBlock.STATE) != target) {
+            level.setBlock(worldPosition, current.setValue(TrialSpawnerBlock.STATE, target), Block.UPDATE_ALL);
+        }
+    }
+
+    private TrialSpawnerState computeDesiredState() {
+        if (completeDelayTimer > 0 || lootEjector.hasPending()) {
+            return TrialSpawnerState.EJECTING_REWARD;
+        }
+        if (cooldown > 0) {
+            return TrialSpawnerState.COOLDOWN;
+        }
+        if (trialActive) {
+            return TrialSpawnerState.ACTIVE;
+        }
+        if (getEffectiveSpawnEntity() == null) {
+            return TrialSpawnerState.INACTIVE;
+        }
+        if (isRequiresKey()) {
+            return playerDetected ? TrialSpawnerState.WAITING_FOR_PLAYERS : TrialSpawnerState.INACTIVE;
+        }
+        return TrialSpawnerState.WAITING_FOR_PLAYERS;
+    }
+
+    // --- Public getters/setters & NBT ---
+
+    public void setSpawnEntity(@Nullable EntityType<?> entityType) {
+        this.spawnEntity = entityType;
+        markAndSync();
+    }
+
+    public float getSpin(float partialTick) {
+        return net.minecraft.util.Mth.rotLerp(partialTick, oSpin, spin);
+    }
+
+    public void applyPlacementNbt(CompoundTag tag) {
+        CompoundTag migrated = TrialLegacyNbtMigrator.migrateSpawner(tag, getSpawnerType());
+        loadConfigFields(migrated);
+        markAndSync();
+    }
+
+    private void markAndSync() {
+        setChanged();
+        if (level != null && !level.isClientSide) {
+            BlockState state = getBlockState();
+            level.sendBlockUpdated(worldPosition, state, state, Block.UPDATE_ALL);
+        }
+    }
+
+    private void loadConfigFields(CompoundTag tag) {
+        if (tag.contains("spawn_entity", Tag.TAG_STRING)) {
+            this.spawnEntity = TrialNbtHelper.parseEntityType(tag.getString("spawn_entity"));
+        }
+        if (tag.contains("mobs_per_wave", Tag.TAG_INT)) this.mobsPerWaveOverride = tag.getInt("mobs_per_wave");
+        if (tag.contains("total_mobs", Tag.TAG_INT)) this.totalMobsOverride = tag.getInt("total_mobs");
+        if (tag.contains("mobs_per_player", Tag.TAG_INT)) this.mobsPerPlayerOverride = tag.getInt("mobs_per_player");
+        if (tag.contains("total_per_player", Tag.TAG_INT)) this.totalPerPlayerOverride = tag.getInt("total_per_player");
+        if (tag.contains("cooldown_ticks", Tag.TAG_INT)) this.cooldownTicksOverride = tag.getInt("cooldown_ticks");
+        if (tag.contains("detection_range", Tag.TAG_DOUBLE)) this.detectionRangeOverride = tag.getDouble("detection_range");
+        if (tag.contains("spawn_range", Tag.TAG_INT)) this.spawnRangeOverride = tag.getInt("spawn_range");
+        if (tag.contains("loot_table", Tag.TAG_STRING)) this.lootTable = tag.getString("loot_table");
+        if (tag.contains("ominous_loot_table", Tag.TAG_STRING)) this.ominousLootTable = tag.getString("ominous_loot_table");
+        if (tag.contains("ominous_equipment", Tag.TAG_STRING)) this.ominousEquipmentTable = tag.getString("ominous_equipment");
+        if (tag.contains("requires_key", Tag.TAG_BYTE)) this.requiresKeyOverride = tag.getBoolean("requires_key");
+        if (tag.contains("key_item", Tag.TAG_STRING)) this.keyItem = tag.getString("key_item");
+        if (tag.contains("key_tag", Tag.TAG_STRING)) this.keyTag = tag.getString("key_tag");
+        if (tag.contains("reward_tag", Tag.TAG_STRING)) this.rewardTag = tag.getString("reward_tag");
+        if (tag.contains("boss_hp", Tag.TAG_INT)) this.bossHpOverride = tag.getInt("boss_hp");
+        if (tag.contains("hp_per_player", Tag.TAG_FLOAT)) this.hpPerPlayerOverride = tag.getFloat("hp_per_player");
+        if (tag.contains("once_per_player", Tag.TAG_BYTE)) this.oncePerPlayerOverride = tag.getBoolean("once_per_player");
+    }
+
+    @Override
+    public void load(@NotNull CompoundTag rawTag) {
+        super.load(rawTag);
+        CompoundTag tag = TrialLegacyNbtMigrator.migrateSpawner(rawTag, getSpawnerType());
+
+        loadConfigFields(tag);
+
+        this.trialActive = tag.getBoolean("trial_active");
+        this.resetOminousAfterCooldown = tag.getBoolean("reset_ominous_after_cooldown");
+        this.cooldown = Math.max(0, tag.getInt("cooldown"));
+        this.remainingMobs = Math.max(0, tag.getInt("remaining_mobs"));
+        this.currentMobsPerWave = tag.contains("current_mobs_per_wave", Tag.TAG_INT)
+                ? Math.max(1, tag.getInt("current_mobs_per_wave")) : getBaseMobsPerWave();
+        this.startDelayTimer = tag.contains("start_delay_timer", Tag.TAG_INT) ? tag.getInt("start_delay_timer") : -1;
+        this.completeDelayTimer = tag.contains("complete_delay_timer", Tag.TAG_INT) ? tag.getInt("complete_delay_timer") : -1;
+
+        this.spawnedEntities.clear();
+        this.spawnedEntities.addAll(TrialNbtHelper.readUuidSet(tag, "spawned_entities"));
+        this.activePlayers.clear();
+        this.activePlayers.addAll(TrialNbtHelper.readUuidSet(tag, "active_players"));
+        this.rewardedPlayers.clear();
+        this.rewardedPlayers.addAll(TrialNbtHelper.readUuidSet(tag, "rewarded_players"));
+
+        this.lootEjector.load(tag);
+    }
+
+    @Override
+    protected void saveAdditional(@NotNull CompoundTag tag) {
+        super.saveAdditional(tag);
+        tag.putInt("format_version", TrialLegacyNbtMigrator.CURRENT_FORMAT_VERSION);
+
+        if (spawnEntity != null) {
+            ResourceLocation key = ForgeRegistries.ENTITY_TYPES.getKey(spawnEntity);
+            if (key != null) tag.putString("spawn_entity", key.toString());
+        }
+        if (mobsPerWaveOverride > 0) tag.putInt("mobs_per_wave", mobsPerWaveOverride);
+        if (totalMobsOverride > 0) tag.putInt("total_mobs", totalMobsOverride);
+        if (mobsPerPlayerOverride >= 0) tag.putInt("mobs_per_player", mobsPerPlayerOverride);
+        if (totalPerPlayerOverride >= 0) tag.putInt("total_per_player", totalPerPlayerOverride);
+        if (cooldownTicksOverride > 0) tag.putInt("cooldown_ticks", cooldownTicksOverride);
+        if (detectionRangeOverride > 0) tag.putDouble("detection_range", detectionRangeOverride);
+        if (spawnRangeOverride > 0) tag.putInt("spawn_range", spawnRangeOverride);
+        if (!lootTable.isEmpty()) tag.putString("loot_table", lootTable);
+        if (!ominousLootTable.isEmpty()) tag.putString("ominous_loot_table", ominousLootTable);
+        if (!ominousEquipmentTable.isEmpty()) tag.putString("ominous_equipment", ominousEquipmentTable);
+        if (requiresKeyOverride != null) tag.putBoolean("requires_key", requiresKeyOverride);
+        if (!keyItem.isEmpty()) tag.putString("key_item", keyItem);
+        if (!keyTag.isEmpty()) tag.putString("key_tag", keyTag);
+        if (!rewardTag.isEmpty()) tag.putString("reward_tag", rewardTag);
+        if (bossHpOverride >= 0) tag.putInt("boss_hp", bossHpOverride);
+        if (hpPerPlayerOverride > 0) tag.putFloat("hp_per_player", hpPerPlayerOverride);
+        if (oncePerPlayerOverride != null) tag.putBoolean("once_per_player", oncePerPlayerOverride);
+
+        tag.putBoolean("trial_active", trialActive);
+        tag.putBoolean("reset_ominous_after_cooldown", resetOminousAfterCooldown);
+        tag.putInt("cooldown", cooldown);
+        tag.putInt("remaining_mobs", remainingMobs);
+        tag.putInt("current_mobs_per_wave", currentMobsPerWave);
+        tag.putInt("start_delay_timer", startDelayTimer);
+        tag.putInt("complete_delay_timer", completeDelayTimer);
+
+        TrialNbtHelper.writeUuidSet(tag, "spawned_entities", spawnedEntities);
+        TrialNbtHelper.writeUuidSet(tag, "active_players", activePlayers);
+        TrialNbtHelper.writeUuidSet(tag, "rewarded_players", rewardedPlayers);
+
+        lootEjector.save(tag);
+    }
+
+    @Override
+    public @NotNull CompoundTag getUpdateTag() {
+        CompoundTag tag = super.getUpdateTag();
+        tag.putInt("format_version", TrialLegacyNbtMigrator.CURRENT_FORMAT_VERSION);
+        if (spawnEntity != null) {
+            ResourceLocation key = ForgeRegistries.ENTITY_TYPES.getKey(spawnEntity);
+            if (key != null) tag.putString("spawn_entity", key.toString());
+        }
+        return tag;
+    }
+
+    @Override
+    public void handleUpdateTag(CompoundTag tag) {
+        if (tag.contains("spawn_entity", Tag.TAG_STRING)) {
+            this.spawnEntity = TrialNbtHelper.parseEntityType(tag.getString("spawn_entity"));
+        } else {
+            this.spawnEntity = null;
+        }
+    }
+
+    @Override
+    public Packet<ClientGamePacketListener> getUpdatePacket() {
+        return ClientboundBlockEntityDataPacket.create(this);
+    }
+
+    @Override
+    public void onDataPacket(net.minecraft.network.Connection net, ClientboundBlockEntityDataPacket pkt) {
+        CompoundTag tag = pkt.getTag();
+        if (tag != null) {
+            handleUpdateTag(tag);
+        }
+    }
 }

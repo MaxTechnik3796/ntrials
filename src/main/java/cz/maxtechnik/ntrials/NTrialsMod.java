@@ -4,24 +4,17 @@ import com.mojang.logging.LogUtils;
 import cz.maxtechnik.ntrials.init.basic.*;
 import cz.maxtechnik.ntrials.init.events.NTrialsMod_ModModEvents;
 import cz.maxtechnik.ntrials.init.other.*;
-import cz.maxtechnik.ntrials.network.NetworkHandler;
 import net.minecraft.advancements.Advancement;
 import net.minecraft.advancements.AdvancementProgress;
-import net.minecraft.network.chat.CommonComponents;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.server.ServerStartingEvent;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.ModLoadingContext;
 import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.fml.config.ModConfig;
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
@@ -29,8 +22,6 @@ import org.slf4j.Logger;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraftforge.event.entity.living.LivingFallEvent;
 
-
-import java.util.Objects;
 @SuppressWarnings("removal")
 @Mod(NTrialsMod.MODID)
 public class NTrialsMod{
@@ -50,13 +41,11 @@ public class NTrialsMod{
 		NTrialsModSounds.REGISTER.register(modEventBus);
 		NTrialsModEnchantments.REGISTER.register(modEventBus);
 		NTrialsModPatterns.REGISTRY.register(modEventBus);
-		ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER,NTrialsServerConfig.SPEC);
 	}
 	private void commonSetup(final FMLCommonSetupEvent event){
 		LOGGER.info("NewTrials: Common Setup");
 		event.enqueueWork(NTrialsMod_ModModEvents::setupOxidation);
 		event.enqueueWork(NTrialsMod_ModModEvents::setupDispenserBehaviors);
-		event.enqueueWork(NetworkHandler::registerPackets);
 	}
 	@SubscribeEvent
 	public void onServerStarting(ServerStartingEvent event){
@@ -70,8 +59,9 @@ public class NTrialsMod{
 		}
 	}
 	public static void adv(ServerPlayer player,ResourceLocation adv_path){
-		Advancement adv=Objects.requireNonNull(player.getServer()).getAdvancements().getAdvancement(adv_path);
-		assert adv!=null;
+		if(player.getServer()==null) return;
+		Advancement adv=player.getServer().getAdvancements().getAdvancement(adv_path);
+		if(adv==null) return;
 		AdvancementProgress ap=player.getAdvancements().getOrStartProgress(adv);
 		if(!ap.isDone()){
 			for(String criteria: ap.getRemainingCriteria())
@@ -106,13 +96,6 @@ public class NTrialsMod{
 		data.remove("WindChargeExplosionX");
 		data.remove("WindChargeExplosionY");
 		data.remove("WindChargeExplosionZ");
-	}
-	public static void sendMessageToPlayer(Player player,MutableComponent message){
-		MutableComponent messageTemplate=Component.empty();
-		messageTemplate.append(Component.translatable("chat.ntrials.mod_prefix"));
-		messageTemplate.append(CommonComponents.space());
-		messageTemplate.append(message);
-		player.sendSystemMessage(messageTemplate);
 	}
 }
 

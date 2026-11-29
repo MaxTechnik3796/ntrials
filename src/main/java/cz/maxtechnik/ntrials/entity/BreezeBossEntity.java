@@ -42,6 +42,20 @@ public class BreezeBossEntity extends Monster {
     }
 
     @Override
+    @SuppressWarnings("deprecation")
+    public @org.jetbrains.annotations.Nullable net.minecraft.world.entity.SpawnGroupData finalizeSpawn(
+            @NotNull net.minecraft.world.level.ServerLevelAccessor level,
+            @NotNull net.minecraft.world.DifficultyInstance difficulty,
+            @NotNull net.minecraft.world.entity.MobSpawnType reason,
+            @org.jetbrains.annotations.Nullable net.minecraft.world.entity.SpawnGroupData spawnData,
+            @org.jetbrains.annotations.Nullable CompoundTag dataTag
+    ) {
+        this.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.REGENERATION, 999999, 0, false, false));
+        this.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE, 999999, 0, false, false));
+        return super.finalizeSpawn(level, difficulty, reason, spawnData, dataTag);
+    }
+
+    @Override
     protected @NotNull PathNavigation createNavigation(@NotNull Level level) {
         FlyingPathNavigation flyingpathnavigation = new FlyingPathNavigation(this, level);
         flyingpathnavigation.setCanOpenDoors(false);

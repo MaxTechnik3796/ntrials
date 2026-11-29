@@ -2,6 +2,8 @@
 	"replace": false,
 	"values": [
 		"ntrials:heavy_core",
+		"ntrials:trial_spawner",
+		"ntrials:vault",
 		"ntrials:chiseled_copper",
 		"ntrials:exposed_chiseled_copper",
 		"ntrials:weathered_chiseled_copper",
@@ -30,7 +32,6 @@
 		"ntrials:waxed_copper_door",
 		"ntrials:waxed_exposed_copper_door",
 		"ntrials:waxed_weathered_copper_door",
-		"ntrials:waxed_oxidized_copper_door",
 		"ntrials:waxed_oxidized_copper_door",
 		"ntrials:copper_trapdoor",
 		"ntrials:exposed_copper_trapdoor",
