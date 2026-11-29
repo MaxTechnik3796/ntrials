@@ -1,6 +1,5 @@
 package cz.maxtechnik.ntrials.entity;
 
-import cz.maxtechnik.ntrials.NTrialsMod;
 import cz.maxtechnik.ntrials.init.basic.NTrialsModSounds;
 import cz.maxtechnik.ntrials.init.other.NTrialsModParticles;
 import net.minecraft.core.BlockPos;
@@ -8,8 +7,6 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
@@ -133,7 +130,6 @@ public class BreezeEntity extends Monster{
 	@Override
 	public boolean hurt(@NotNull DamageSource source,float amount){
 		if(source.getDirectEntity() instanceof Projectile projectile){
-			// Allow player-deflected Wind Charges to damage the Breeze (for Blowback advancement)
 			if(projectile instanceof WindChargeProjectile wc&&wc.isReflectedByPlayer()){
 				return super.hurt(source,amount);
 			}
@@ -144,16 +140,6 @@ public class BreezeEntity extends Monster{
 			return false;
 		}
 		return super.hurt(source,amount);
-	}
-	@Override
-	public void die(@NotNull DamageSource source){
-		if(!this.level().isClientSide
-				&&source.getDirectEntity() instanceof WindChargeProjectile wc
-				&&wc.isReflectedByPlayer()
-				&&source.getEntity() instanceof ServerPlayer player){
-			NTrialsMod.adv(player,ResourceLocation.fromNamespaceAndPath(NTrialsMod.MODID,"blowback"));
-		}
-		super.die(source);
 	}
 	private void deflectProjectile(Projectile projectile){
 		Entity shooter=projectile.getOwner();

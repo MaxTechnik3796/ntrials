@@ -83,10 +83,6 @@ public class NTrialsMod{
 		long elapsed=player.level().getGameTime()-launchTime;
 		if(elapsed>=0&&elapsed<=200){
 			double launchY=data.getDouble(WindBurstHelper.TAG_LAUNCH_Y);
-			double heightGained=(player.getY()+event.getDistance())-launchY;
-			if(heightGained>=7.0D&&player instanceof ServerPlayer serverPlayer){
-				adv(serverPlayer,ResourceLocation.fromNamespaceAndPath(MODID,"who_needs_rockets"));
-			}
 			double dropBelowLaunch=launchY-player.getY();
 			if(dropBelowLaunch<=1.0D){
 				event.setDamageMultiplier(0.0F);
