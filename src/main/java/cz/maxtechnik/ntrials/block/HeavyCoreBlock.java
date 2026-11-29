@@ -25,7 +25,7 @@ import java.util.Objects;
 public class HeavyCoreBlock extends Block implements SimpleWaterloggedBlock{
 	public static final BooleanProperty WATERLOGGED=BlockStateProperties.WATERLOGGED;
 	public HeavyCoreBlock(){
-		super(BlockBehaviour.Properties.of().sound(SoundType.NETHERITE_BLOCK).strength(10f,10f).noOcclusion().isRedstoneConductor((bs,br,bp)->false).requiresCorrectToolForDrops());
+		super(BlockBehaviour.Properties.of().sound(SoundType.NETHERITE_BLOCK).strength(10f,1200f).noOcclusion().isRedstoneConductor((bs,br,bp)->false).requiresCorrectToolForDrops());
 		this.registerDefaultState(this.stateDefinition.any().setValue(WATERLOGGED,false));
 	}
 	@Override

@@ -43,6 +43,25 @@
 							"add":false,
 							"count":1.0,
 							"function":"minecraft:set_count"
+						},
+						{
+							"function":"minecraft:set_nbt",
+							"tag":"{ominous_bottle_amplifier:3}"
+						}
+					],
+					"name":"ntrials:ominous_bottle"
+				},
+				{
+					"type":"minecraft:item",
+					"functions":[
+						{
+							"add":false,
+							"count":1.0,
+							"function":"minecraft:set_count"
+						},
+						{
+							"function":"minecraft:set_nbt",
+							"tag":"{ominous_bottle_amplifier:4}"
 						}
 					],
 					"name":"ntrials:ominous_bottle"

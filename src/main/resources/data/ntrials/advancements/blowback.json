@@ -1,0 +1,28 @@
+{
+  "parent": "ntrials:trial_enter",
+  "criteria": {
+    "blowback": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "announce_to_chat": true,
+    "frame": "challenge",
+    "hidden": false,
+    "show_toast": true,
+    "title": {
+      "translate": "advancements.adventure.blowback.title"
+    },
+    "description": {
+      "translate": "advancements.adventure.blowback.description"
+    },
+    "icon": {
+      "item": "ntrials:breeze_rod"
+    }
+  },
+  "requirements": [
+    [
+      "blowback"
+    ]
+  ]
+}
