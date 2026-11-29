@@ -1,25 +1,25 @@
 {
-	"type": "minecraft:crafting_shaped",
-	"category": "misc",
-	"key": {
-		"#": {
-			"item": "minecraft:diamond"
+	"type":"minecraft:crafting_shaped",
+	"category":"misc",
+	"key":{
+		"#":{
+			"item":"minecraft:diamond"
 		},
-		"C": {
-			"item": "ntrials:breeze_rod"
+		"C":{
+			"item":"ntrials:breeze_rod"
 		},
-		"S": {
-			"item": "ntrials:flow_armor_trim_smithing_template"
+		"S":{
+			"item":"ntrials:flow_armor_trim_smithing_template"
 		}
 	},
-	"pattern": [
+	"pattern":[
 		"#S#",
 		"#C#",
 		"###"
 	],
-	"result": {
-		"count": 2,
-		"item": "ntrials:flow_armor_trim_smithing_template"
+	"result":{
+		"count":2,
+		"item":"ntrials:flow_armor_trim_smithing_template"
 	},
-	"show_notification": true
+	"show_notification":true
 }

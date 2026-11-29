@@ -14,7 +14,7 @@
 					"name":"ntrials:flow_armor_trim_smithing_template",
 					"weight":3
 				},
-                {
+				{
 					"type":"minecraft:item",
 					"name":"ntrials:flow_banner_pattern",
 					"weight":3

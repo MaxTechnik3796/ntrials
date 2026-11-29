@@ -1,27 +1,64 @@
 {
-  "variants": {
-    "ominous=false,trial_spawner_state=inactive,type=normal": { "model": "ntrials:block/trial_spawner" },
-    "ominous=false,trial_spawner_state=cooldown,type=normal": { "model": "ntrials:block/trial_spawner" },
-    "ominous=false,trial_spawner_state=active,type=normal": { "model": "ntrials:block/trial_spawner_active" },
-    "ominous=false,trial_spawner_state=waiting_for_players,type=normal": { "model": "ntrials:block/trial_spawner_active" },
-    "ominous=false,trial_spawner_state=ejecting_reward,type=normal": { "model": "ntrials:block/trial_spawner_ejecting_reward" },
-
-    "ominous=true,trial_spawner_state=inactive,type=normal": { "model": "ntrials:block/trial_spawner_inactive_ominous" },
-    "ominous=true,trial_spawner_state=cooldown,type=normal": { "model": "ntrials:block/trial_spawner_inactive_ominous" },
-    "ominous=true,trial_spawner_state=active,type=normal": { "model": "ntrials:block/trial_spawner_active_ominous" },
-    "ominous=true,trial_spawner_state=waiting_for_players,type=normal": { "model": "ntrials:block/trial_spawner_active_ominous" },
-    "ominous=true,trial_spawner_state=ejecting_reward,type=normal": { "model": "ntrials:block/trial_spawner_ejecting_reward_ominous" },
-
-    "ominous=false,trial_spawner_state=inactive,type=boss": { "model": "ntrials:block/trial_spawner_inactive_boss" },
-    "ominous=false,trial_spawner_state=cooldown,type=boss": { "model": "ntrials:block/trial_spawner_inactive_boss" },
-    "ominous=false,trial_spawner_state=active,type=boss": { "model": "ntrials:block/trial_spawner_active_boss" },
-    "ominous=false,trial_spawner_state=waiting_for_players,type=boss": { "model": "ntrials:block/trial_spawner_active_boss" },
-    "ominous=false,trial_spawner_state=ejecting_reward,type=boss": { "model": "ntrials:block/trial_spawner_ejecting_reward_boss" },
-
-    "ominous=true,trial_spawner_state=inactive,type=boss": { "model": "ntrials:block/trial_spawner_inactive_boss" },
-    "ominous=true,trial_spawner_state=cooldown,type=boss": { "model": "ntrials:block/trial_spawner_inactive_boss" },
-    "ominous=true,trial_spawner_state=active,type=boss": { "model": "ntrials:block/trial_spawner_active_boss" },
-    "ominous=true,trial_spawner_state=waiting_for_players,type=boss": { "model": "ntrials:block/trial_spawner_active_boss" },
-    "ominous=true,trial_spawner_state=ejecting_reward,type=boss": { "model": "ntrials:block/trial_spawner_ejecting_reward_boss" }
-  }
+	"variants":{
+		"ominous=false,trial_spawner_state=inactive,type=normal":{
+			"model":"ntrials:block/trial_spawner"
+		},
+		"ominous=false,trial_spawner_state=cooldown,type=normal":{
+			"model":"ntrials:block/trial_spawner"
+		},
+		"ominous=false,trial_spawner_state=active,type=normal":{
+			"model":"ntrials:block/trial_spawner_active"
+		},
+		"ominous=false,trial_spawner_state=waiting_for_players,type=normal":{
+			"model":"ntrials:block/trial_spawner_active"
+		},
+		"ominous=false,trial_spawner_state=ejecting_reward,type=normal":{
+			"model":"ntrials:block/trial_spawner_ejecting_reward"
+		},
+		"ominous=true,trial_spawner_state=inactive,type=normal":{
+			"model":"ntrials:block/trial_spawner_inactive_ominous"
+		},
+		"ominous=true,trial_spawner_state=cooldown,type=normal":{
+			"model":"ntrials:block/trial_spawner_inactive_ominous"
+		},
+		"ominous=true,trial_spawner_state=active,type=normal":{
+			"model":"ntrials:block/trial_spawner_active_ominous"
+		},
+		"ominous=true,trial_spawner_state=waiting_for_players,type=normal":{
+			"model":"ntrials:block/trial_spawner_active_ominous"
+		},
+		"ominous=true,trial_spawner_state=ejecting_reward,type=normal":{
+			"model":"ntrials:block/trial_spawner_ejecting_reward_ominous"
+		},
+		"ominous=false,trial_spawner_state=inactive,type=boss":{
+			"model":"ntrials:block/trial_spawner_inactive_boss"
+		},
+		"ominous=false,trial_spawner_state=cooldown,type=boss":{
+			"model":"ntrials:block/trial_spawner_inactive_boss"
+		},
+		"ominous=false,trial_spawner_state=active,type=boss":{
+			"model":"ntrials:block/trial_spawner_active_boss"
+		},
+		"ominous=false,trial_spawner_state=waiting_for_players,type=boss":{
+			"model":"ntrials:block/trial_spawner_active_boss"
+		},
+		"ominous=false,trial_spawner_state=ejecting_reward,type=boss":{
+			"model":"ntrials:block/trial_spawner_ejecting_reward_boss"
+		},
+		"ominous=true,trial_spawner_state=inactive,type=boss":{
+			"model":"ntrials:block/trial_spawner_inactive_boss"
+		},
+		"ominous=true,trial_spawner_state=cooldown,type=boss":{
+			"model":"ntrials:block/trial_spawner_inactive_boss"
+		},
+		"ominous=true,trial_spawner_state=active,type=boss":{
+			"model":"ntrials:block/trial_spawner_active_boss"
+		},
+		"ominous=true,trial_spawner_state=waiting_for_players,type=boss":{
+			"model":"ntrials:block/trial_spawner_active_boss"
+		},
+		"ominous=true,trial_spawner_state=ejecting_reward,type=boss":{
+			"model":"ntrials:block/trial_spawner_ejecting_reward_boss"
+		}
+	}
 }

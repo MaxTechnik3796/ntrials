@@ -1,12 +1,12 @@
 {
-	"type": "minecraft:smithing_trim",
-	"addition": {
-		"tag": "minecraft:trim_materials"
+	"type":"minecraft:smithing_trim",
+	"addition":{
+		"tag":"minecraft:trim_materials"
 	},
-	"base": {
-		"tag": "minecraft:trimmable_armor"
+	"base":{
+		"tag":"minecraft:trimmable_armor"
 	},
-	"template": {
-		"item": "ntrials:flow_armor_trim_smithing_template"
+	"template":{
+		"item":"ntrials:flow_armor_trim_smithing_template"
 	}
 }

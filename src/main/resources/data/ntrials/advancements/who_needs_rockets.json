@@ -1,28 +1,28 @@
 {
-  "parent": "ntrials:trial_enter",
-  "criteria": {
-    "who_needs_rockets": {
-      "trigger": "minecraft:impossible"
-    }
-  },
-  "display": {
-    "announce_to_chat": true,
-    "frame": "challenge",
-    "hidden": false,
-    "show_toast": true,
-    "title": {
-      "translate": "advancements.adventure.who_needs_rockets.title"
-    },
-    "description": {
-      "translate": "advancements.adventure.who_needs_rockets.description"
-    },
-    "icon": {
-      "item": "ntrials:wind_charge"
-    }
-  },
-  "requirements": [
-    [
-      "who_needs_rockets"
-    ]
-  ]
+	"parent":"ntrials:trial_enter",
+	"criteria":{
+		"who_needs_rockets":{
+			"trigger":"minecraft:impossible"
+		}
+	},
+	"display":{
+		"announce_to_chat":true,
+		"frame":"challenge",
+		"hidden":false,
+		"show_toast":true,
+		"title":{
+			"translate":"advancements.adventure.who_needs_rockets.title"
+		},
+		"description":{
+			"translate":"advancements.adventure.who_needs_rockets.description"
+		},
+		"icon":{
+			"item":"ntrials:wind_charge"
+		}
+	},
+	"requirements":[
+		[
+			"who_needs_rockets"
+		]
+	]
 }

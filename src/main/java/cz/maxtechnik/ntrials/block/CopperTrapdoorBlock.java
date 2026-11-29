@@ -1,7 +1,7 @@
 package cz.maxtechnik.ntrials.block;
 
-import cz.maxtechnik.ntrials.init.events.NTrialsMod_ModModEvents;
 import cz.maxtechnik.ntrials.init.basic.NTrialsModSounds;
+import cz.maxtechnik.ntrials.init.events.NTrialsMod_ModModEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;

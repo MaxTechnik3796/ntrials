@@ -1,5 +1,6 @@
 package cz.maxtechnik.ntrials.block;
 
+import cz.maxtechnik.ntrials.init.events.NTrialsMod_ModModEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
@@ -17,7 +18,6 @@ import net.minecraft.world.level.block.WeatheringCopper;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
-import cz.maxtechnik.ntrials.init.events.NTrialsMod_ModModEvents;
 import org.jetbrains.annotations.NotNull;
 @SuppressWarnings("deprecation")
 public class ChiseledCopperBlock extends Block implements WeatheringCopper{

@@ -15,39 +15,32 @@ import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.NotNull;
-
-public class TrialVaultBlockEntityRenderer implements BlockEntityRenderer<TrialVaultBlockEntity> {
-    @Override
-    public void render(
-            TrialVaultBlockEntity vaultEntity,
-            float partialTick,
-            @NotNull PoseStack poseStack,
-            @NotNull MultiBufferSource bufferSource,
-            int packedLight,
-            int packedOverlay
-    ) {
-        Level level = vaultEntity.getLevel();
-        if (level == null) return;
-
-        VaultState state = vaultEntity.getBlockState().getValue(TrialVaultBlock.STATE);
-        if ((state != VaultState.ACTIVE && state != VaultState.UNLOCKING) || !vaultEntity.hasDisplayItems()) {
-            return;
-        }
-
-        ItemStack currentItem = vaultEntity.getCurrentDisplayItem();
-        if (currentItem.isEmpty()) return;
-
-        poseStack.pushPose();
-        poseStack.translate(0.5, 0.5, 0.5);
-
-        float time = (level.getGameTime() + partialTick);
-        poseStack.mulPose(Axis.YP.rotationDegrees((time * 2.0f) % 360.0f));
-        poseStack.translate(0.0, Math.sin(time * 0.1f) * 0.1f, 0.0);
-
-        ItemRenderer itemRenderer = Minecraft.getInstance().getItemRenderer();
-        BakedModel model = itemRenderer.getModel(currentItem, level, null, 0);
-        itemRenderer.render(currentItem, ItemDisplayContext.GROUND, false, poseStack, bufferSource, packedLight, OverlayTexture.NO_OVERLAY, model);
-
-        poseStack.popPose();
-    }
+public class TrialVaultBlockEntityRenderer implements BlockEntityRenderer<TrialVaultBlockEntity>{
+	@Override
+	public void render(
+			TrialVaultBlockEntity vaultEntity,
+			float partialTick,
+			@NotNull PoseStack poseStack,
+			@NotNull MultiBufferSource bufferSource,
+			int packedLight,
+			int packedOverlay
+	){
+		Level level=vaultEntity.getLevel();
+		if(level==null) return;
+		VaultState state=vaultEntity.getBlockState().getValue(TrialVaultBlock.STATE);
+		if((state!=VaultState.ACTIVE&&state!=VaultState.UNLOCKING)||!vaultEntity.hasDisplayItems()){
+			return;
+		}
+		ItemStack currentItem=vaultEntity.getCurrentDisplayItem();
+		if(currentItem.isEmpty()) return;
+		poseStack.pushPose();
+		poseStack.translate(0.5,0.5,0.5);
+		float time=(level.getGameTime()+partialTick);
+		poseStack.mulPose(Axis.YP.rotationDegrees((time*2.0f)%360.0f));
+		poseStack.translate(0.0,Math.sin(time*0.1f)*0.1f,0.0);
+		ItemRenderer itemRenderer=Minecraft.getInstance().getItemRenderer();
+		BakedModel model=itemRenderer.getModel(currentItem,level,null,0);
+		itemRenderer.render(currentItem,ItemDisplayContext.GROUND,false,poseStack,bufferSource,packedLight,OverlayTexture.NO_OVERLAY,model);
+		poseStack.popPose();
+	}
 }

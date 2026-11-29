@@ -1,7 +1,7 @@
 {
-  "replace": false,
-  "values": [
-    "ntrials:trial_spawner",
-    "ntrials:vault"
-  ]
+	"replace":false,
+	"values":[
+		"ntrials:trial_spawner",
+		"ntrials:vault"
+	]
 }

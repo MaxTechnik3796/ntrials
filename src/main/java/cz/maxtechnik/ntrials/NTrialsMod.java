@@ -2,15 +2,20 @@ package cz.maxtechnik.ntrials;
 
 import com.mojang.logging.LogUtils;
 import cz.maxtechnik.ntrials.entity.WindBurstHelper;
-import cz.maxtechnik.ntrials.init.basic.*;
+import cz.maxtechnik.ntrials.init.basic.NTrialsModBlocks;
+import cz.maxtechnik.ntrials.init.basic.NTrialsModItems;
+import cz.maxtechnik.ntrials.init.basic.NTrialsModSounds;
+import cz.maxtechnik.ntrials.init.basic.NTrialsModTabs;
 import cz.maxtechnik.ntrials.init.events.NTrialsMod_ModModEvents;
 import cz.maxtechnik.ntrials.init.other.*;
 import net.minecraft.advancements.Advancement;
 import net.minecraft.advancements.AdvancementProgress;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.entity.living.LivingFallEvent;
 import net.minecraftforge.event.server.ServerStartingEvent;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -19,9 +24,6 @@ import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import org.slf4j.Logger;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraftforge.event.entity.living.LivingFallEvent;
-
 @SuppressWarnings("removal")
 @Mod(NTrialsMod.MODID)
 public class NTrialsMod{
@@ -54,7 +56,7 @@ public class NTrialsMod{
 	public void onServerStarting(ServerStartingEvent event){
 		LOGGER.info("NewTrials: Server Starting");
 	}
-	@Mod.EventBusSubscriber(modid=MODID,bus=Mod.EventBusSubscriber.Bus.MOD,value=Dist.CLIENT)
+	@Mod.EventBusSubscriber(modid=MODID, bus=Mod.EventBusSubscriber.Bus.MOD, value=Dist.CLIENT)
 	public static class ClientModEvents{
 		@SubscribeEvent
 		public static void onClientSetup(FMLClientSetupEvent event){
@@ -77,7 +79,6 @@ public class NTrialsMod{
 		if(player.level().isClientSide()) return;
 		CompoundTag data=player.getPersistentData();
 		if(!data.contains(WindBurstHelper.TAG_LAUNCH_TIME)) return;
-
 		long launchTime=data.getLong(WindBurstHelper.TAG_LAUNCH_TIME);
 		long elapsed=player.level().getGameTime()-launchTime;
 		if(elapsed>=0&&elapsed<=200){
