@@ -38,10 +38,13 @@ You can create your own mod that uses our:
 
 **🏷️ Tagging Functions**
 
-*   Vault: `{BlockEntityTag:{vault_tag:"KEY_TAG",loot_table:"LOOTABLE"}}`
-*   Key tags: `{vault_tag:"KEY_TAG"}`
-*   Spawner tags: `{BlockEntityTag:{NormalLootTable:"LOOTABLE",OminousLootTable:"LOOTABLE"}}`
-*   Boss Spawner tags: `{BlockEntityTag:{key_tag:"KEY_TAG",BossLootTable:"LOOTABLE"}}`
+*   **Key:** `{vault_tag:"KEY_TAG"}`
+*   **Vault:** `{BlockEntityTag:{vault_tag:"KEY_TAG",loot_table:"LOOT_TABLE"}}`
+    *   Optional tags: `display_loot_table`, `key_item`, `detection_range`
+*   **Trial Spawner:** `{BlockEntityTag:{spawn_entity:"minecraft:zombie",loot_table:"LOOT_TABLE",ominous_loot_table:"LOOT_TABLE",reward_tag:"KEY_TAG"}}`
+    *   Optional tags: `ominous_equipment`, `mobs_per_wave`, `total_mobs`, `mobs_per_player`, `total_per_player`, `cooldown_ticks`, `detection_range`, `spawn_range`, `requires_key`, `key_item`, `key_tag`
+*   **Boss Spawner:** `{BlockEntityTag:{spawn_entity:"ntrials:breeze_boss",key_tag:"KEY_TAG",loot_table:"LOOT_TABLE",reward_tag:"KEY_TAG"}}`
+    *   Optional boss tags: `boss_hp`, `hp_per_player`, `once_per_player` (plus all Trial Spawner tags above)
 
 ***
 
