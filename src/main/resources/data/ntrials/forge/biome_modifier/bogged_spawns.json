@@ -6,7 +6,7 @@
 	],
 	"spawners":{
 		"type":"ntrials:bogged",
-		"weight":50,
+		"weight":100,
 		"minCount":4,
 		"maxCount":4
 	}
