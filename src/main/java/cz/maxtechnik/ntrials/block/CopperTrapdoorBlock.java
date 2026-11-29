@@ -46,7 +46,7 @@ public class CopperTrapdoorBlock extends TrapDoorBlock implements WeatheringCopp
 		// Blok môže oxidovať iba ak nie je na najvyššom stupni oxidácie (OXIDIZED)
 		return !waxed&&this.getAge()!=WeatherState.OXIDIZED;
 	}
-	private void applyTrapdoorState(BlockState source,Block targetBlock,Level level,BlockPos pos){
+	private void applyTrapdoorState(Block targetBlock,Level level,BlockPos pos){
 		BlockState stateAtPos=level.getBlockState(pos);
 		// Zachováváme orientáciu a stav trapdoor
 		BlockState nextState=targetBlock.defaultBlockState()
@@ -66,7 +66,7 @@ public class CopperTrapdoorBlock extends TrapDoorBlock implements WeatheringCopp
 				Block waxedBlock=NTrialsMod_ModModEvents.WAXING_MAP.get(this);
 				if(waxedBlock!=null){
 					if(!level.isClientSide){
-						applyTrapdoorState(state,waxedBlock,level,pos);
+						applyTrapdoorState(waxedBlock,level,pos);
 						CopperUtil.play(level,pos,SoundEvents.HONEYCOMB_WAX_ON);
 						CopperUtil.spawnParticles(level,pos,ParticleTypes.WAX_ON);
 						if(!player.isCreative()){
@@ -81,7 +81,7 @@ public class CopperTrapdoorBlock extends TrapDoorBlock implements WeatheringCopp
 				Block scrapedBlock=NTrialsMod_ModModEvents.SCRAPING_MAP.get(this);
 				if(scrapedBlock!=null){ // Null znamená že je to první fáze (nelze čistit dál)
 					if(!level.isClientSide){
-						applyTrapdoorState(state,scrapedBlock,level,pos);
+						applyTrapdoorState(scrapedBlock,level,pos);
 						CopperUtil.play(level,pos,SoundEvents.AXE_SCRAPE);
 						CopperUtil.spawnParticles(level,pos,ParticleTypes.SCRAPE);
 						CopperUtil.damageToolIfNotCreative(itemInHand,player,hand);
@@ -95,7 +95,7 @@ public class CopperTrapdoorBlock extends TrapDoorBlock implements WeatheringCopp
 				Block unwaxedBlock=NTrialsMod_ModModEvents.UNWAXING_MAP.get(this);
 				if(unwaxedBlock!=null){
 					if(!level.isClientSide){
-						applyTrapdoorState(state,unwaxedBlock,level,pos);
+						applyTrapdoorState(unwaxedBlock,level,pos);
 						CopperUtil.play(level,pos,SoundEvents.AXE_WAX_OFF);
 						CopperUtil.spawnParticles(level,pos,ParticleTypes.WAX_OFF);
 						CopperUtil.damageToolIfNotCreative(itemInHand,player,hand);
