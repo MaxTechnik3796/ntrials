@@ -1,6 +1,7 @@
 package cz.maxtechnik.ntrials;
 
 import com.mojang.logging.LogUtils;
+import cz.maxtechnik.ntrials.entity.WindBurstHelper;
 import cz.maxtechnik.ntrials.init.basic.*;
 import cz.maxtechnik.ntrials.init.events.NTrialsMod_ModModEvents;
 import cz.maxtechnik.ntrials.init.other.*;
@@ -8,7 +9,6 @@ import net.minecraft.advancements.Advancement;
 import net.minecraft.advancements.AdvancementProgress;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.server.ServerStartingEvent;
@@ -70,32 +70,25 @@ public class NTrialsMod{
 	}
 	@SubscribeEvent
 	public void onPlayerFall(LivingFallEvent event){
-		if(!(event.getEntity()instanceof net.minecraft.world.entity.player.Player player))return;
-		if(player.level().isClientSide())return;
+		if(!(event.getEntity() instanceof net.minecraft.world.entity.player.Player player)) return;
+		if(player.level().isClientSide()) return;
 		CompoundTag data=player.getPersistentData();
-		if(!data.contains("WindChargeImmunityTime"))return;
-		long explosionTime=data.getLong("WindChargeImmunityTime");
-		long currentTime=player.level().getGameTime();
-		if(currentTime-explosionTime<=39){
-			Vec3 explosionPos=new Vec3(
-					data.getDouble("WindChargeExplosionX"),
-					data.getDouble("WindChargeExplosionY"),
-					data.getDouble("WindChargeExplosionZ")
-			);
-			Vec3 landingPos=player.position();
-			double horizDist=Math.sqrt(
-					Math.pow(landingPos.x-explosionPos.x,2)+
-							Math.pow(landingPos.z-explosionPos.z,2)
-			);
-			if(horizDist<=2.5D){
+		if(!data.contains(WindBurstHelper.TAG_LAUNCH_TIME)) return;
+
+		long launchTime=data.getLong(WindBurstHelper.TAG_LAUNCH_TIME);
+		long elapsed=player.level().getGameTime()-launchTime;
+		if(elapsed>=0&&elapsed<=200){
+			double launchY=data.getDouble(WindBurstHelper.TAG_LAUNCH_Y);
+			double dropBelowLaunch=launchY-player.getY();
+			if(dropBelowLaunch<=1.0D){
 				event.setDamageMultiplier(0.0F);
 				event.setDistance(0.0F);
+			}else{
+				event.setDistance((float)dropBelowLaunch);
 			}
 		}
-		data.remove("WindChargeImmunityTime");
-		data.remove("WindChargeExplosionX");
-		data.remove("WindChargeExplosionY");
-		data.remove("WindChargeExplosionZ");
+		data.remove(WindBurstHelper.TAG_LAUNCH_TIME);
+		data.remove(WindBurstHelper.TAG_LAUNCH_Y);
 	}
 }
 

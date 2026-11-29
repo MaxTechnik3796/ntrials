@@ -1,11 +1,11 @@
 package cz.maxtechnik.ntrials.entity;
 
-import net.minecraftforge.network.PlayMessages;
 import net.minecraftforge.network.NetworkHooks;
 
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.entity.player.Player;
@@ -46,16 +46,11 @@ import net.minecraft.core.BlockPos;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import cz.maxtechnik.ntrials.init.other.NTrialsModEntityTypes;
 import cz.maxtechnik.ntrials.init.basic.NTrialsModSounds;
 import net.minecraft.world.item.alchemy.PotionUtils;
 import net.minecraft.world.item.alchemy.Potions;
 
 public class BoggedEntity extends Monster implements RangedAttackMob {
-    public BoggedEntity(PlayMessages.SpawnEntity packet, Level world) {
-        this(NTrialsModEntityTypes.BOGGED.get(), world);
-    }
-
     public BoggedEntity(EntityType<BoggedEntity> type, Level world) {
         super(type, world);
         setMaxUpStep(0.6f);
@@ -85,21 +80,19 @@ public class BoggedEntity extends Monster implements RangedAttackMob {
     }
     
     private void reassessWeaponGoal() {
-        if (this.level() != null && !this.level().isClientSide) {
-            this.goalSelector.removeGoal(this.goalSelector.getAvailableGoals().stream()
+        if (!this.level().isClientSide) {
+            this.goalSelector.getAvailableGoals().stream()
                 .filter(goal -> goal.getGoal() instanceof RangedBowAttackGoal)
                 .findFirst()
-                .map(net.minecraft.world.entity.ai.goal.WrappedGoal::getGoal)
-                .orElse(null));
-            this.goalSelector.removeGoal(this.goalSelector.getAvailableGoals().stream()
+                .ifPresent(goal -> this.goalSelector.removeGoal(goal.getGoal()));
+            this.goalSelector.getAvailableGoals().stream()
                 .filter(goal -> goal.getGoal() instanceof MeleeAttackGoal)
                 .findFirst()
-                .map(net.minecraft.world.entity.ai.goal.WrappedGoal::getGoal)
-                .orElse(null));
+                .ifPresent(goal -> this.goalSelector.removeGoal(goal.getGoal()));
             @SuppressWarnings("deprecation")
             ItemStack itemstack = this.getItemInHand(ProjectileUtil.getWeaponHoldingHand(this, Items.BOW));
             if (itemstack.is(Items.BOW)) {
-                int attackInterval = 40; // 2 seconds (40 ticks)
+                int attackInterval = 70;
                 this.goalSelector.addGoal(4, new RangedBowAttackGoal<>(this, 1.0, attackInterval, 16.0F));
             } else {
                 this.goalSelector.addGoal(4, new MeleeAttackGoal(this, 1.2, false));
@@ -108,7 +101,7 @@ public class BoggedEntity extends Monster implements RangedAttackMob {
     }
 
     @Override
-    public MobType getMobType() {
+    public @NotNull MobType getMobType() {
         return MobType.UNDEAD;
     }
 
@@ -118,20 +111,18 @@ public class BoggedEntity extends Monster implements RangedAttackMob {
     }
 
     @Override
-    public SoundEvent getHurtSound(@NotNull DamageSource ds) {
+    public @NotNull SoundEvent getHurtSound(@NotNull DamageSource ds) {
         return NTrialsModSounds.ENTITY_BOGGED_HURT.get();
     }
 
     @Override
-    public SoundEvent getDeathSound() {
+    public @NotNull SoundEvent getDeathSound() {
         return NTrialsModSounds.ENTITY_BOGGED_DEATH.get();
     }
-    
-    protected SoundEvent getStepSound() {
-        return NTrialsModSounds.ENTITY_BOGGED_STEP.get();
-    }
 
-    public static void init() {
+    @Override
+    protected void playStepSound(@NotNull BlockPos pos, @NotNull BlockState state) {
+        this.playSound(NTrialsModSounds.ENTITY_BOGGED_STEP.get(), 0.15F, 1.0F);
     }
 
     @Override
@@ -172,41 +163,29 @@ public class BoggedEntity extends Monster implements RangedAttackMob {
     
     @Override
     public void performRangedAttack(@NotNull LivingEntity target, float distanceFactor) {
-        // Get bow from main hand
-        @SuppressWarnings("deprecation")
-        ItemStack bow = this.getItemInHand(ProjectileUtil.getWeaponHoldingHand(this, Items.BOW));
-        
-        // Get arrow projectile
-        ItemStack arrowStack = this.getProjectile(bow);
-        AbstractArrow arrow = this.getArrow(arrowStack, distanceFactor, bow);
-        
+        AbstractArrow arrow = this.getPoisonArrow(distanceFactor);
+
         double dx = target.getX() - this.getX();
         double dy = target.getY(0.3333333333333333) - arrow.getY();
         double dz = target.getZ() - this.getZ();
         double horizontalDistance = Math.sqrt(dx * dx + dz * dz);
-        
+
         arrow.shoot(dx, dy + horizontalDistance * 0.20000000298023224, dz, 1.6F, (float)(14 - this.level().getDifficulty().getId() * 4));
-        
-        // Set damage (2-4 HP = 1-2 hearts)
+
         double baseDamage = 2.0 + this.random.nextDouble() * 2.0;
-        
-        // 10% chance for critical hit (1.5x damage)
         if (this.random.nextFloat() < 0.1F) {
             baseDamage *= 1.5;
         }
-        
         arrow.setBaseDamage(baseDamage);
-        
+
         this.playSound(SoundEvents.SKELETON_SHOOT, 1.0F, 1.0F / (this.getRandom().nextFloat() * 0.4F + 0.8F));
         this.level().addFreshEntity(arrow);
     }
-    
-    protected AbstractArrow getArrow(ItemStack arrowStack, float distanceFactor, ItemStack bow) {
-        // Vždy vystřel poison šíp
+
+    protected AbstractArrow getPoisonArrow(float distanceFactor) {
         ItemStack poisonArrowStack = new ItemStack(Items.TIPPED_ARROW);
         PotionUtils.setPotion(poisonArrowStack, Potions.POISON);
-        AbstractArrow arrow = ProjectileUtil.getMobArrow(this, poisonArrowStack, distanceFactor);
-        return arrow;
+        return ProjectileUtil.getMobArrow(this, poisonArrowStack, distanceFactor);
     }
     
     @Override
@@ -228,42 +207,10 @@ public class BoggedEntity extends Monster implements RangedAttackMob {
         return spawnData;
     }
     
-    @Override
-    protected void dropCustomDeathLoot(@NotNull DamageSource source, int looting, boolean recentlyHit) {
-        super.dropCustomDeathLoot(source, looting, recentlyHit);
-
-        // Drop 0-2 bones
-        int boneCount = this.random.nextInt(3) + this.random.nextInt(1 + looting);
-        for (int i = 0; i < boneCount; i++) {
-            this.spawnAtLocation(Items.BONE);
-        }
-
-        // Drop 0-2 arrows if equipped with bow
-        @SuppressWarnings("deprecation")
-        ItemStack mainHand = this.getItemInHand(ProjectileUtil.getWeaponHoldingHand(this, Items.BOW));
-        if (mainHand.is(Items.BOW)) {
-            int arrowCount = this.random.nextInt(3) + this.random.nextInt(1 + looting);
-            for (int i = 0; i < arrowCount; i++) {
-                this.spawnAtLocation(Items.ARROW);
-            }
-
-            // 2% chance to drop bow (possibly enchanted)
-            if (this.random.nextFloat() < 0.02F) {
-                ItemStack bow = new ItemStack(Items.BOW);
-                this.spawnAtLocation(bow);
-            }
-        } else {
-            // Drop the melee weapon if equipped
-            if (!mainHand.isEmpty()) {
-                this.spawnAtLocation(mainHand);
-            }
-        }
-    }
-    
     public static AttributeSupplier.Builder createAttributes() {
         AttributeSupplier.Builder builder = Mob.createMobAttributes();
         builder = builder.add(Attributes.MOVEMENT_SPEED, 0.25);
-        builder = builder.add(Attributes.MAX_HEALTH, 20);
+        builder = builder.add(Attributes.MAX_HEALTH, 16);
         builder = builder.add(Attributes.ARMOR, 0);
         builder = builder.add(Attributes.ATTACK_DAMAGE, 2);
         builder = builder.add(Attributes.FOLLOW_RANGE, 16);
